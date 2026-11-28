@@ -117,7 +117,7 @@ class MainActivity : AppCompatActivity() {
          setOnClickListener {
              android.app.AlertDialog.Builder(this@MainActivity)
                  .setTitle("عن التطبيق: نفحات إيمانية")
-                 .setMessage("الإصدار: 1.0\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
+                 .setMessage("الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
                  .setPositiveButton("آمين", null)
                  .setNegativeButton("رجوع", null)
 
