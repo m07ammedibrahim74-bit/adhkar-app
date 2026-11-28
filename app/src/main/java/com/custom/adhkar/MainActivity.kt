@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
             row.addView(btnTime); row.addView(btnPlay); card.addView(row)
             sw.setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
+                card.background = roundedBg(if (isChecked) "#990D47A1" else "#9905261D", 24f)
                 if (isChecked) AdhkarReceiver.scheduleForSound(this, id)
                 else AdhkarReceiver.cancelForSound(this, id)
             }
