@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(android.graphics.Color.WHITE)
             background = roundedBg("#9905261D", 24f)
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 }
-            setOnClickListener { showAboutDialog() }
+            setOnClickListener { stopAudioPreview(); dlg.dismiss() }
         }
         root.addView(btnAbout)
         scroll.addView(root)
