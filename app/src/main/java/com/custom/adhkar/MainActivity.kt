@@ -1,6 +1,10 @@
 package com.custom.adhkar
 
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -23,6 +27,15 @@ class MainActivity : AppCompatActivity() {
         "يومياً - مساءً فقط",
         "يومياً - صباحاً ومساءً"
     )
+
+    private var pendingName: String = ""
+    private var customContainer: android.widget.LinearLayout? = null
+
+    private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null && pendingName.isNotBlank()) {
+            saveNewCustomDhikr(pendingName, uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         }
         val subtitle = android.widget.TextView(this).apply {
             text = "(تصميم محمد الدسوقي)"
-            textSize = 16f
+            textSize = 21f
             gravity = android.view.Gravity.CENTER
             setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
             setPadding(0, 4, 0, 22)
@@ -59,9 +72,9 @@ class MainActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.HORIZONTAL
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
         }
-        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار")
+        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار", "أذكاري")
         val tabs = mutableListOf<android.widget.Button>()
-        val pages = List(3) {
+        val pages = List(4) {
             android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 visibility = if (it == 0) android.view.View.VISIBLE else android.view.View.GONE
@@ -70,10 +83,10 @@ class MainActivity : AppCompatActivity() {
         tabNames.forEachIndexed { tIdx, tName ->
             val tabBtn = android.widget.Button(this).apply {
                 text = tName
-                textSize = 15f
+                textSize = 14f
                 setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg(if (tIdx == 0) "#D4AF37" else "#6605261D", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 2) 8 else 0 }
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 3) 6 else 0 }
                 setOnClickListener {
                     tabs.forEachIndexed { i, b -> b.background = roundedBg(if (i == tIdx) "#D4AF37" else "#6605261D", 18f) }
                     pages.forEachIndexed { i, p -> p.visibility = if (i == tIdx) android.view.View.VISIBLE else android.view.View.GONE }
@@ -90,58 +103,27 @@ class MainActivity : AppCompatActivity() {
                 4, 5, 7 -> 1
                 else -> 2
             }
-            val card = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(28, 24, 28, 24)
-                background = roundedBg("#9905261D", 24f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
-            }
-            val sw = android.widget.Switch(this).apply {
-                text = name
-                textSize = 22f
-                setTextColor(android.graphics.Color.WHITE)
-                isChecked = prefs.getBoolean("ACTIVE_$id", false)
-                styleSwitchBlue(this, isChecked)
-            }
-            card.addView(sw)
-
-            val row = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                setPadding(0, 16, 0, 0)
-            }
-            val btnTime = android.widget.Button(this).apply {
-                text = formatScheduleText(prefs, id)
-                textSize = 15f
-                setTextColor(android.graphics.Color.WHITE)
-                background = roundedBg("#1B5E20", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 12 }
-            }
-            val btnPlay = android.widget.Button(this).apply {
-                text = "تجربة الصوت"
-                textSize = 15f
-                setTextColor(android.graphics.Color.WHITE)
-                background = roundedBg("#2E7D32", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
-            }
-            row.addView(btnTime); row.addView(btnPlay); card.addView(row)
-
-            sw.setOnCheckedChangeListener { _, isChecked ->
-                prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
-                styleSwitchBlue(sw, isChecked)
-                if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
-            }
-            btnPlay.setOnClickListener {
-                val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-            }
-            btnTime.setOnClickListener {
-                android.app.AlertDialog.Builder(this).setTitle("موعد وتكرار: $name").setItems(freqLabels) { _, which ->
-                    val h = prefs.getInt("HOUR_$id", 9); val m = prefs.getInt("MIN_$id", 0)
-                    android.app.TimePickerDialog(this, { _, selH, selM -> saveSchedule(prefs, id, which, selH, selM, btnTime, sw) }, h, m, false).show()
-                }.show()
-            }
-            pages[targetPage].addView(card)
+            pages[targetPage].addView(createDhikrCard(prefs, id, name, isCustom = false))
         }
+
+        val btnAdd = android.widget.Button(this).apply {
+            text = "+ إضافة ذكر جديد (ملف صوتي)"
+            textSize = 18f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#D4AF37", 22f)
+            setPadding(0, 20, 0, 20)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+            setOnClickListener { promptAddCustomDhikr() }
+        }
+        pages[3].addView(btnAdd)
+
+        customContainer = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        pages[3].addView(customContainer)
+        refreshCustomList()
+
         pages.forEach { root.addView(it) }
 
         val btnAbout = android.widget.Button(this).apply {
@@ -157,6 +139,146 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         askPermissions()
     }
+    private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): android.widget.LinearLayout {
+        val card = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(28, 24, 28, 24)
+            background = roundedBg("#9905261D", 24f)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+        }
+        val sw = android.widget.Switch(this).apply {
+            text = name
+            textSize = 22f
+            setTextColor(android.graphics.Color.WHITE)
+            isChecked = prefs.getBoolean("ACTIVE_$id", false)
+            styleSwitchBlue(this, isChecked)
+        }
+        card.addView(sw)
+
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setPadding(0, 16, 0, 0)
+        }
+        val btnTime = android.widget.Button(this).apply {
+            text = formatScheduleText(prefs, id)
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#1B5E20", 18f)
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 10 }
+        }
+        val btnPlay = android.widget.Button(this).apply {
+            text = "تجربة الصوت"
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#2E7D32", 18f)
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        row.addView(btnTime); row.addView(btnPlay)
+
+        if (isCustom) {
+            val btnDel = android.widget.Button(this).apply {
+                text = "حذف"
+                textSize = 14f
+                setTextColor(android.graphics.Color.WHITE)
+                background = roundedBg("#B71C1C", 18f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 0.7f).apply { marginStart = 10 }
+                setOnClickListener { deleteCustomDhikr(id) }
+            }
+            row.addView(btnDel)
+        }
+        card.addView(row)
+
+        sw.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
+            styleSwitchBlue(sw, isChecked)
+            if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
+        }
+        btnPlay.setOnClickListener {
+            val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        }
+        btnTime.setOnClickListener {
+            android.app.AlertDialog.Builder(this).setTitle("موعد وتكرار: $name").setItems(freqLabels) { _, which ->
+                val h = prefs.getInt("HOUR_$id", 9); val m = prefs.getInt("MIN_$id", 0)
+                android.app.TimePickerDialog(this, { _, selH, selM -> saveSchedule(prefs, id, which, selH, selM, btnTime, sw) }, h, m, false).show()
+            }.show()
+        }
+        return card
+    }
+
+    private fun promptAddCustomDhikr() {
+        val input = android.widget.EditText(this).apply {
+            hint = "اكتب اسم الذكر هنا (مثلاً: دعاء الرزق)"
+            textSize = 18f
+            setPadding(32, 24, 32, 24)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("إضافة ذكر جديد")
+            .setMessage("الخطوة 1: اكتب اسم الذكر، ثم اختر الملف الصوتي من جهازك:")
+            .setView(input)
+            .setPositiveButton("اختيار الملف الصوتي") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) {
+                    pendingName = name
+                    pickAudioLauncher.launch("audio/*")
+                } else {
+                    android.widget.Toast.makeText(this, "يرجى كتابة اسم الذكر أولاً", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun saveNewCustomDhikr(name: String, uri: Uri) {
+        val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
+        val nextId = prefs.getInt("NEXT_CUSTOM_ID", 100)
+        try {
+            val destFile = File(filesDir, "custom_dhikr_$nextId.mp3")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destFile).use { output -> input.copyTo(output) }
+            }
+            val customStr = prefs.getString("CUSTOM_IDS", "") ?: ""
+            val newIds = (customStr.split(",").filter { it.isNotBlank() } + nextId.toString()).joinToString(",")
+            prefs.edit()
+                .putInt("NEXT_CUSTOM_ID", nextId + 1)
+                .putString("CUSTOM_IDS", newIds)
+                .putString("CUSTOM_NAME_$nextId", name)
+                .putString("CUSTOM_PATH_$nextId", destFile.absolutePath)
+                .apply()
+            refreshCustomList()
+            android.widget.Toast.makeText(this, "تمت إضافة الذكر بنجاح", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "حدث خطأ أثناء حفظ الملف الصوتي", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun deleteCustomDhikr(id: Int) {
+        val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
+        AdhkarReceiver.cancelForSound(this, id)
+        val path = prefs.getString("CUSTOM_PATH_$id", null)
+        if (path != null) File(path).delete()
+        val customStr = prefs.getString("CUSTOM_IDS", "") ?: ""
+        val newIds = customStr.split(",").filter { it.isNotBlank() && it.toIntOrNull() != id }.joinToString(",")
+        prefs.edit()
+            .putString("CUSTOM_IDS", newIds)
+            .remove("CUSTOM_NAME_$id")
+            .remove("CUSTOM_PATH_$id")
+            .remove("ACTIVE_$id")
+            .apply()
+        refreshCustomList()
+    }
+
+    private fun refreshCustomList() {
+        val container = customContainer ?: return
+        container.removeAllViews()
+        val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
+        val customStr = prefs.getString("CUSTOM_IDS", "") ?: ""
+        val ids = customStr.split(",").mapNotNull { it.toIntOrNull() }
+        for (id in ids) {
+            val name = prefs.getString("CUSTOM_NAME_$id", "ذكر مضاف") ?: "ذكر مضاف"
+            container.addView(createDhikrCard(prefs, id, name, isCustom = true))
+        }
+    }
 
     private fun styleSwitchBlue(sw: android.widget.Switch, isChecked: Boolean) {
         val thumbColor = if (isChecked) android.graphics.Color.parseColor("#2196F3") else android.graphics.Color.parseColor("#BDBDBD")
@@ -168,10 +290,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAboutDialog() {
         val dlg = android.app.Dialog(this)
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-
-        val frame = android.widget.FrameLayout(this).apply {
-            setBackgroundResource(R.drawable.background)
-        }
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundResource(R.drawable.background) }
         val overlay = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(44, 52, 44, 44)
@@ -203,14 +322,10 @@ class MainActivity : AppCompatActivity() {
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2)
             setOnClickListener { dlg.dismiss() }
         }
-
-        overlay.addView(dlgTitle)
-        overlay.addView(dlgMsg)
-        overlay.addView(btnOk)
+        overlay.addView(dlgTitle); overlay.addView(dlgMsg); overlay.addView(btnOk)
         frame.addView(overlay)
         dlg.setContentView(frame)
         dlg.setCancelable(false)
-
         val width = (resources.displayMetrics.widthPixels * 0.92).toInt()
         dlg.window?.setLayout(width, -2)
         dlg.show()
