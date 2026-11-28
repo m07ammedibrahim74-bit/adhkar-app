@@ -16,7 +16,7 @@ class AdhkarReceiver : BroadcastReceiver() {
             return
         }
         val soundIndex = intent.getIntExtra("SOUND_INDEX", -1)
-        if (soundIndex !in 1..8) return
+        if (soundIndex < 1) return
         if (!prefs.getBoolean("ACTIVE_$soundIndex", false)) return
 
         val serviceIntent = Intent(context, AudioPlayerService::class.java).apply {
@@ -29,6 +29,7 @@ class AdhkarReceiver : BroadcastReceiver() {
         }
         scheduleForSound(context, soundIndex)
     }
+
     companion object {
         const val FREQ_15M = 0
         const val FREQ_30M = 1
@@ -37,9 +38,16 @@ class AdhkarReceiver : BroadcastReceiver() {
         const val FREQ_DAILY_PM = 4
         const val FREQ_DAILY_BOTH = 5
 
+        fun getAllIds(context: Context): List<Int> {
+            val prefs = context.getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
+            val customStr = prefs.getString("CUSTOM_IDS", "") ?: ""
+            val customIds = customStr.split(",").mapNotNull { it.toIntOrNull() }
+            return (1..8).toList() + customIds
+        }
+
         fun rescheduleAllActive(context: Context) {
             val prefs = context.getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
-            for (i in 1..8) {
+            for (i in getAllIds(context)) {
                 if (prefs.getBoolean("ACTIVE_$i", false)) scheduleForSound(context, i)
             }
         }
@@ -56,13 +64,14 @@ class AdhkarReceiver : BroadcastReceiver() {
             val triggerAt = computeNextTrigger(freq, hour, minute)
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, buildPendingIntent(context, soundIndex))
         }
+
         fun cancelForSound(context: Context, soundIndex: Int) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             alarmManager.cancel(buildPendingIntent(context, soundIndex))
         }
 
         fun cancelAll(context: Context) {
-            for (i in 1..8) cancelForSound(context, i)
+            for (i in getAllIds(context)) cancelForSound(context, i)
         }
 
         private fun buildPendingIntent(context: Context, soundIndex: Int): PendingIntent {
