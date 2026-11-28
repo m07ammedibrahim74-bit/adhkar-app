@@ -28,12 +28,11 @@ class MainActivity : AppCompatActivity() {
         "يومياً - صباحاً ومساءً"
     )
 
-    private var pendingName: String = ""
-    private var customContainer: android.widget.LinearLayout? = null
+       private var customContainer: android.widget.LinearLayout? = null
 
     private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null && pendingName.isNotBlank()) {
-            saveNewCustomDhikr(pendingName, uri)
+        if (uri != null) {
+            askNameForAudio(uri)
         }
     }
 
@@ -286,27 +285,38 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun promptAddCustomDhikr() {
+       private fun promptAddCustomDhikr() {
+        pickAudioLauncher.launch("audio/*")
+    }
+
+    private fun askNameForAudio(uri: Uri) {
+        val defaultName = getFileNameFromUri(uri).substringBeforeLast(".")
         val input = android.widget.EditText(this).apply {
-            hint = "اكتب اسم الذكر هنا (مثلاً: دعاء الرزق)"
+            setText(defaultName)
+            setSelection(text.length)
+            hint = "اكتب اسم الذكر هنا"
             textSize = 18f
             setPadding(32, 24, 32, 24)
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle("إضافة ذكر جديد")
-            .setMessage("الخطوة 1: اكتب اسم الذكر، ثم اختر الملف الصوتي من جهازك:")
+            .setTitle("تسمية الذكر")
+            .setMessage("اكتب الاسم الذي سيظهر به الذكر في التطبيق:")
             .setView(input)
-            .setPositiveButton("اختيار الملف الصوتي") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty()) {
-                    pendingName = name
-                    pickAudioLauncher.launch("audio/*")
-                } else {
-                    android.widget.Toast.makeText(this, "يرجى كتابة اسم الذكر أولاً", android.widget.Toast.LENGTH_SHORT).show()
-                }
+            .setPositiveButton("حفظ الذكر") { _, _ ->
+                val name = input.text.toString().trim().ifEmpty { "ذكر مضاف" }
+                saveNewCustomDhikr(name, uri)
             }
             .setNegativeButton("إلغاء", null)
             .show()
+    }
+
+    private fun getFileNameFromUri(uri: Uri): String {
+        var name = "ذكر مضاف"
+        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && idx >= 0) name = cursor.getString(idx)
+        }
+        return name
     }
 
     private fun saveNewCustomDhikr(name: String, uri: Uri) {
