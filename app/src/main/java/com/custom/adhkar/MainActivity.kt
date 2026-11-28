@@ -260,8 +260,9 @@ class MainActivity : AppCompatActivity() {
                 btnPlay.text = "إيقاف الصوت"
                 btnPlay.background = roundedBg("#C62828", 18f)
 
-                val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id); putExtra("IS_PREVIEW", true) }
+                startService(intent)
+
             }
         }
         btnTime.setOnClickListener {
@@ -439,11 +440,21 @@ class MainActivity : AppCompatActivity() {
         setColor(android.graphics.Color.parseColor(hex)); cornerRadius = r
     }
 
+        @android.annotation.SuppressLint("BatteryLife")
     private fun askPermissions() {
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
             if (!am.canScheduleExactAlarms()) startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
         }
     }
 }
