@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(40, 56, 40, 48)
         }
         val title = android.widget.TextView(this).apply {
-            text = "صل على الحبيب"
+            text = "نفحات إيمانية"
             textSize = 28f
             gravity = android.view.Gravity.CENTER
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -116,8 +116,8 @@ class MainActivity : AppCompatActivity() {
          layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
          setOnClickListener {
              android.app.AlertDialog.Builder(this@MainActivity)
-                 .setTitle("عن التطبيق: صل على الحبيب")
-                 .setMessage("الإصدار: 2.0\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
+                 .setTitle("عن التطبيق: نفحات إيمانية")
+                 .setMessage("الإصدار: 1.0\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
                  .setPositiveButton("آمين", null)
                  .setNegativeButton("رجوع", null)
 
