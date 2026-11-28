@@ -72,9 +72,9 @@ class MainActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.HORIZONTAL
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
         }
-        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار", "أذكاري")
+        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار")
         val tabs = mutableListOf<android.widget.Button>()
-        val pages = List(4) {
+        val pages = List(3) {
             android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 visibility = if (it == 0) android.view.View.VISIBLE else android.view.View.GONE
@@ -83,10 +83,10 @@ class MainActivity : AppCompatActivity() {
         tabNames.forEachIndexed { tIdx, tName ->
             val tabBtn = android.widget.Button(this).apply {
                 text = tName
-                textSize = 14f
+                textSize = 15f
                 setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg(if (tIdx == 0) "#D4AF37" else "#6605261D", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 3) 6 else 0 }
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 2) 8 else 0 }
                 setOnClickListener {
                     tabs.forEachIndexed { i, b -> b.background = roundedBg(if (i == tIdx) "#D4AF37" else "#6605261D", 18f) }
                     pages.forEachIndexed { i, p -> p.visibility = if (i == tIdx) android.view.View.VISIBLE else android.view.View.GONE }
@@ -105,40 +105,89 @@ class MainActivity : AppCompatActivity() {
             }
             pages[targetPage].addView(createDhikrCard(prefs, id, name, isCustom = false))
         }
+        pages.forEach { root.addView(it) }
 
-        val btnAdd = android.widget.Button(this).apply {
-            text = "+ إضافة ذكر جديد (ملف صوتي)"
-            textSize = 18f
+        val btnMyAdhkar = android.widget.Button(this).apply {
+            text = "أذكاري (إضافة أذكار خاصة)"
+            textSize = 19f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#D4AF37", 22f)
-            setPadding(0, 20, 0, 20)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
-            setOnClickListener { promptAddCustomDhikr() }
+            background = roundedBg("#D4AF37", 24f)
+            setPadding(0, 18, 0, 18)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
+            setOnClickListener { showMyAdhkarDialog() }
         }
-        pages[3].addView(btnAdd)
-
-        customContainer = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-        }
-        pages[3].addView(customContainer)
-        refreshCustomList()
-
-        pages.forEach { root.addView(it) }
+        root.addView(btnMyAdhkar)
 
         val btnAbout = android.widget.Button(this).apply {
             text = "عن التطبيق"
             textSize = 19f
             setTextColor(android.graphics.Color.WHITE)
             background = roundedBg("#9905261D", 24f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 }
-            setOnClickListener { stopAudioPreview(); dlg.dismiss() }
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
+            setOnClickListener { showAboutDialog() }
         }
         root.addView(btnAbout)
+
         scroll.addView(root)
         setContentView(scroll)
         askPermissions()
     }
+
+    private fun showMyAdhkarDialog() {
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundResource(R.drawable.background) }
+        val overlay = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(32, 36, 32, 32)
+            setBackgroundColor(android.graphics.Color.parseColor("#B3000000"))
+        }
+        val header = android.widget.TextView(this).apply {
+            text = "أذكاري الخاصة"
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.parseColor("#D4AF37"))
+            setPadding(0, 0, 0, 20)
+        }
+        val btnAdd = android.widget.Button(this).apply {
+            text = "+ إضافة ذكر جديد (ملف صوتي)"
+            textSize = 18f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#1B5E20", 20f)
+            setPadding(0, 18, 0, 18)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+            setOnClickListener { promptAddCustomDhikr() }
+        }
+        val listScroll = android.widget.ScrollView(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.52).toInt())
+        }
+        customContainer = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        refreshCustomList()
+        listScroll.addView(customContainer)
+
+        val btnClose = android.widget.Button(this).apply {
+            text = "إغلاق"
+            textSize = 18f
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#9905261D", 20f)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
+            setOnClickListener { stopAudioPreview(); dlg.dismiss() }
+        }
+
+        overlay.addView(header); overlay.addView(btnAdd); overlay.addView(listScroll); overlay.addView(btnClose)
+        frame.addView(overlay)
+        dlg.setContentView(frame)
+        val width = (resources.displayMetrics.widthPixels * 0.94).toInt()
+        dlg.window?.setLayout(width, -2)
+        dlg.show()
+    }
+
         private var playingId: Int = -1
     private var playingBtn: android.widget.Button? = null
 
