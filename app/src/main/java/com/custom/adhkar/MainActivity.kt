@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity() {
         "يومياً - مساءً فقط",
         "يومياً - صباحاً ومساءً"
     )
+
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -40,22 +41,23 @@ class MainActivity : AppCompatActivity() {
         }
         val title = android.widget.TextView(this).apply {
             text = "نفحات إيمانية"
-            textSize = 28f
+            textSize = 32f
             gravity = android.view.Gravity.CENTER
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
         }
         val subtitle = android.widget.TextView(this).apply {
             text = "(تصميم محمد الدسوقي)"
-            textSize = 14f
+            textSize = 16f
             gravity = android.view.Gravity.CENTER
             setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
-            setPadding(0, 4, 0, 20)
+            setPadding(0, 4, 0, 22)
         }
         root.addView(title); root.addView(subtitle)
+
         val tabBar = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
         }
         val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار")
         val tabs = mutableListOf<android.widget.Button>()
@@ -68,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         tabNames.forEachIndexed { tIdx, tName ->
             val tabBtn = android.widget.Button(this).apply {
                 text = tName
-                textSize = 12f
+                textSize = 15f
                 setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg(if (tIdx == 0) "#D4AF37" else "#6605261D", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 2) 8 else 0 }
@@ -80,6 +82,7 @@ class MainActivity : AppCompatActivity() {
             tabs.add(tabBtn); tabBar.addView(tabBtn)
         }
         root.addView(tabBar)
+
         adhkarList.forEachIndexed { idx, name ->
             val id = idx + 1
             val targetPage = when (id) {
@@ -89,33 +92,42 @@ class MainActivity : AppCompatActivity() {
             }
             val card = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(28, 22, 28, 22)
-                background = roundedBg(if (prefs.getBoolean("ACTIVE_$id", false)) "#990D47A1" else "#9905261D", 24f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
+                setPadding(28, 24, 28, 24)
+                background = roundedBg("#9905261D", 24f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
             }
             val sw = android.widget.Switch(this).apply {
-                text = name; textSize = 18f; setTextColor(android.graphics.Color.WHITE)
+                text = name
+                textSize = 22f
+                setTextColor(android.graphics.Color.WHITE)
                 isChecked = prefs.getBoolean("ACTIVE_$id", false)
+                styleSwitchBlue(this, isChecked)
             }
             card.addView(sw)
+
             val row = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
-                setPadding(0, 14, 0, 0)
+                setPadding(0, 16, 0, 0)
             }
             val btnTime = android.widget.Button(this).apply {
-                text = formatScheduleText(prefs, id); textSize = 12f; setTextColor(android.graphics.Color.WHITE)
+                text = formatScheduleText(prefs, id)
+                textSize = 15f
+                setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg("#1B5E20", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 12 }
             }
             val btnPlay = android.widget.Button(this).apply {
-                text = "تجربة الصوت"; textSize = 12f; setTextColor(android.graphics.Color.WHITE)
+                text = "تجربة الصوت"
+                textSize = 15f
+                setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg("#2E7D32", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
             }
             row.addView(btnTime); row.addView(btnPlay); card.addView(row)
+
             sw.setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
-                card.background = roundedBg(if (isChecked) "#990D47A1" else "#9905261D", 24f)
+                styleSwitchBlue(sw, isChecked)
                 if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
             }
             btnPlay.setOnClickListener {
@@ -131,23 +143,77 @@ class MainActivity : AppCompatActivity() {
             pages[targetPage].addView(card)
         }
         pages.forEach { root.addView(it) }
+
         val btnAbout = android.widget.Button(this).apply {
-            text = "عن التطبيق"; textSize = 16f; setTextColor(android.graphics.Color.WHITE)
+            text = "عن التطبيق"
+            textSize = 19f
+            setTextColor(android.graphics.Color.WHITE)
             background = roundedBg("#9905261D", 24f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 }
-            setOnClickListener {
-                val dlg = android.app.AlertDialog.Builder(this@MainActivity)
-                    .setTitle("عن التطبيق: نفحات إيمانية")
-                    .setMessage("الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
-                    .setCancelable(false).setPositiveButton("آمين", null).show()
-                dlg.window?.setLayout(-1, -2)
-                dlg.findViewById<android.widget.TextView>(android.R.id.message)?.textSize = 19f
-            }
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 }
+            setOnClickListener { showAboutDialog() }
         }
         root.addView(btnAbout)
         scroll.addView(root)
         setContentView(scroll)
         askPermissions()
+    }
+
+    private fun styleSwitchBlue(sw: android.widget.Switch, isChecked: Boolean) {
+        val thumbColor = if (isChecked) android.graphics.Color.parseColor("#2196F3") else android.graphics.Color.parseColor("#BDBDBD")
+        val trackColor = if (isChecked) android.graphics.Color.parseColor("#90CAF9") else android.graphics.Color.parseColor("#757575")
+        sw.thumbDrawable?.setTint(thumbColor)
+        sw.trackDrawable?.setTint(trackColor)
+    }
+
+    private fun showAboutDialog() {
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val frame = android.widget.FrameLayout(this).apply {
+            setBackgroundResource(R.drawable.background)
+        }
+        val overlay = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(44, 52, 44, 44)
+            setBackgroundColor(android.graphics.Color.parseColor("#B3000000"))
+        }
+        val dlgTitle = android.widget.TextView(this).apply {
+            text = "عن التطبيق: نفحات إيمانية"
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.parseColor("#D4AF37"))
+            setPadding(0, 0, 0, 24)
+        }
+        val dlgMsg = android.widget.TextView(this).apply {
+            text = "الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ."
+            textSize = 21f
+            gravity = android.view.Gravity.CENTER
+            setLineSpacing(10f, 1.15f)
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(0, 0, 0, 36)
+        }
+        val btnOk = android.widget.Button(this).apply {
+            text = "آمين"
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#D4AF37", 20f)
+            setPadding(0, 18, 0, 18)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2)
+            setOnClickListener { dlg.dismiss() }
+        }
+
+        overlay.addView(dlgTitle)
+        overlay.addView(dlgMsg)
+        overlay.addView(btnOk)
+        frame.addView(overlay)
+        dlg.setContentView(frame)
+        dlg.setCancelable(false)
+
+        val width = (resources.displayMetrics.widthPixels * 0.92).toInt()
+        dlg.window?.setLayout(width, -2)
+        dlg.show()
     }
 
     private fun saveSchedule(p: android.content.SharedPreferences, id: Int, freq: Int, h: Int, m: Int, btn: android.widget.Button, sw: android.widget.Switch) {
