@@ -28,10 +28,10 @@ class AudioPlayerService : Service() {
             6 -> "أحب الكلام إلى الله"
             7 -> "لا إله إلا الله"
             8 -> "سيد الاستغفار"
-            else -> "صل على الحبيب"
+            else -> "نفحات إيمانية"
         }
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("صل على الحبيب")
+            .setContentTitle("نفحات إيمانية")
             .setContentText(dhikrName)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
