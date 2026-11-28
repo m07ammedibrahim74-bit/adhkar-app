@@ -9,15 +9,24 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import java.io.File
 
 class AudioPlayerService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private val channelId = "adhkar_exact_channel"
+    private val handler = Handler(Looper.getMainLooper())
+    private val stopRunnable = Runnable {
+        stopForeground(true)
+        stopSelf()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        handler.removeCallbacks(stopRunnable)
+
         if (intent?.action == "STOP_AUDIO") {
             mediaPlayer?.stop()
             mediaPlayer?.release()
@@ -28,36 +37,40 @@ class AudioPlayerService : Service() {
         }
 
         val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
-        createNotificationChannel()
+        val isPreview = intent?.getBooleanExtra("IS_PREVIEW", false) ?: false
 
-        val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
-        val dhikrName = when (soundIndex) {
-            1 -> "الصلاة على النبي 1"
-            2 -> "الصلاة على النبي 2"
-            3 -> "الصلاة على النبي 3"
-            4 -> "التسبيح 1"
-            5 -> "التسبيح 2"
-            6 -> "أحب الكلام إلى الله"
-            7 -> "لا إله إلا الله"
-            8 -> "سيد الاستغفار"
-            else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحات إيمانية"
+        if (!isPreview) {
+            createNotificationChannel()
+            val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
+            val dhikrName = when (soundIndex) {
+                1 -> "الصلاة على النبي 1"
+                2 -> "الصلاة على النبي 2"
+                3 -> "الصلاة على النبي 3"
+                4 -> "التسبيح 1"
+                5 -> "التسبيح 2"
+                6 -> "أحب الكلام إلى الله"
+                7 -> "لا إله إلا الله"
+                8 -> "سيد الاستغفار"
+                else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحات إيمانية"
+            }
+
+            val notification = NotificationCompat.Builder(this, channelId)
+                .setContentTitle("نفحات إيمانية")
+                .setContentText(dhikrName)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .build()
+
+            startForeground(101, notification)
         }
 
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("نفحات إيمانية")
-            .setContentText(dhikrName)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .build()
-
-        startForeground(101, notification)
-        playAudio(soundIndex)
+        playAudio(soundIndex, isPreview)
         return START_NOT_STICKY
     }
 
-    private fun playAudio(index: Int) {
+    private fun playAudio(index: Int, isPreview: Boolean) {
         mediaPlayer?.release()
         val player: MediaPlayer? = if (index >= 100) {
             val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
@@ -84,6 +97,7 @@ class AudioPlayerService : Service() {
         }
 
         if (player == null) {
+            stopForeground(true)
             stopSelf()
             return
         }
@@ -95,7 +109,13 @@ class AudioPlayerService : Service() {
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .build()
             )
-            setOnCompletionListener { stopSelf() }
+            setOnCompletionListener {
+                if (isPreview) {
+                    stopSelf()
+                } else {
+                    handler.postDelayed(stopRunnable, 60000L)
+                }
+            }
             start()
         }
     }
@@ -107,6 +127,12 @@ class AudioPlayerService : Service() {
         }
     }
 
-    override fun onDestroy() { mediaPlayer?.release(); mediaPlayer = null; super.onDestroy() }
+    override fun onDestroy() {
+        handler.removeCallbacks(stopRunnable)
+        mediaPlayer?.release()
+        mediaPlayer = null
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 }
