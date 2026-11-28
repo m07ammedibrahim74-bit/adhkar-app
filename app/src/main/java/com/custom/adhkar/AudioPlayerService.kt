@@ -16,7 +16,47 @@ import java.io.File
 class AudioPlayerService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private val channelId = "adhkar_exact_channel"
- 
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "STOP_AUDIO") {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
+        createNotificationChannel()
+
+        val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
+        val dhikrName = when (soundIndex) {
+            1 -> "الصلاة على النبي 1"
+            2 -> "الصلاة على النبي 2"
+            3 -> "الصلاة على النبي 3"
+            4 -> "التسبيح 1"
+            5 -> "التسبيح 2"
+            6 -> "أحب الكلام إلى الله"
+            7 -> "لا إله إلا الله"
+            8 -> "سيد الاستغفار"
+            else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحات إيمانية"
+        }
+
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("نفحات إيمانية")
+            .setContentText(dhikrName)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+
+        startForeground(101, notification)
+        playAudio(soundIndex)
+        return START_NOT_STICKY
+    }
+
     private fun playAudio(index: Int) {
         mediaPlayer?.release()
         val player: MediaPlayer? = if (index >= 100) {
