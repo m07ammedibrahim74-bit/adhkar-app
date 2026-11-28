@@ -139,6 +139,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         askPermissions()
     }
+        private var playingId: Int = -1
+    private var playingBtn: android.widget.Button? = null
+
     private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): android.widget.LinearLayout {
         val card = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -167,10 +170,10 @@ class MainActivity : AppCompatActivity() {
             layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 10 }
         }
         val btnPlay = android.widget.Button(this).apply {
-            text = "تجربة الصوت"
+            text = if (playingId == id) "إيقاف الصوت" else "تجربة الصوت"
             textSize = 14f
             setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#2E7D32", 18f)
+            background = roundedBg(if (playingId == id) "#C62828" else "#2E7D32", 18f)
             layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
         }
         row.addView(btnTime); row.addView(btnPlay)
@@ -182,7 +185,10 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg("#B71C1C", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 0.7f).apply { marginStart = 10 }
-                setOnClickListener { deleteCustomDhikr(id) }
+                setOnClickListener {
+                    if (playingId == id) stopAudioPreview()
+                    deleteCustomDhikr(id)
+                }
             }
             row.addView(btnDel)
         }
@@ -194,8 +200,21 @@ class MainActivity : AppCompatActivity() {
             if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
         }
         btnPlay.setOnClickListener {
-            val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            if (playingId == id) {
+                stopAudioPreview()
+            } else {
+                playingBtn?.apply {
+                    text = "تجربة الصوت"
+                    background = roundedBg("#2E7D32", 18f)
+                }
+                playingId = id
+                playingBtn = btnPlay
+                btnPlay.text = "إيقاف الصوت"
+                btnPlay.background = roundedBg("#C62828", 18f)
+
+                val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            }
         }
         btnTime.setOnClickListener {
             android.app.AlertDialog.Builder(this).setTitle("موعد وتكرار: $name").setItems(freqLabels) { _, which ->
@@ -205,6 +224,18 @@ class MainActivity : AppCompatActivity() {
         }
         return card
     }
+
+    private fun stopAudioPreview() {
+        val stopIntent = android.content.Intent(this, AudioPlayerService::class.java).apply { action = "STOP_AUDIO" }
+        startService(stopIntent)
+        playingBtn?.apply {
+            text = "تجربة الصوت"
+            background = roundedBg("#2E7D32", 18f)
+        }
+        playingId = -1
+        playingBtn = null
+    }
+
 
     private fun promptAddCustomDhikr() {
         val input = android.widget.EditText(this).apply {
