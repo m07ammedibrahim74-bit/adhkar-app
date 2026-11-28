@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import java.io.File
 
 class AudioPlayerService : Service() {
     private var mediaPlayer: MediaPlayer? = null
@@ -19,6 +21,7 @@ class AudioPlayerService : Service() {
         val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
         createNotificationChannel()
 
+        val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
         val dhikrName = when (soundIndex) {
             1 -> "الصلاة على النبي 1"
             2 -> "الصلاة على النبي 2"
@@ -28,8 +31,9 @@ class AudioPlayerService : Service() {
             6 -> "أحب الكلام إلى الله"
             7 -> "لا إله إلا الله"
             8 -> "سيد الاستغفار"
-            else -> "نفحات إيمانية"
+            else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحات إيمانية"
         }
+
         val notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("نفحات إيمانية")
             .setContentText(dhikrName)
@@ -45,19 +49,37 @@ class AudioPlayerService : Service() {
     }
 
     private fun playAudio(index: Int) {
-        val resId = when (index) {
-            1 -> R.raw.dhikr_1
-            2 -> R.raw.dhikr_2
-            3 -> R.raw.dhikr_6
-            4 -> R.raw.dhikr_3
-            5 -> R.raw.dhikr_4
-            6 -> R.raw.dhikr_5
-            7 -> R.raw.dhikr_7
-            8 -> R.raw.dhikr_8
-            else -> R.raw.dhikr_1
-        }
         mediaPlayer?.release()
-        val player = MediaPlayer.create(this, resId) ?: run { stopSelf(); return }
+
+        val player: MediaPlayer? = if (index >= 100) {
+            val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
+            val path = prefs.getString("CUSTOM_PATH_$index", null)
+            val file = if (path != null) File(path) else null
+            if (file != null && file.exists()) {
+                MediaPlayer.create(this, Uri.fromFile(file))
+            } else {
+                null
+            }
+        } else {
+            val resId = when (index) {
+                1 -> R.raw.dhikr_1
+                2 -> R.raw.dhikr_2
+                3 -> R.raw.dhikr_6
+                4 -> R.raw.dhikr_3
+                5 -> R.raw.dhikr_4
+                6 -> R.raw.dhikr_5
+                7 -> R.raw.dhikr_7
+                8 -> R.raw.dhikr_8
+                else -> R.raw.dhikr_1
+            }
+            MediaPlayer.create(this, resId)
+        }
+
+        if (player == null) {
+            stopSelf()
+            return
+        }
+
         mediaPlayer = player.apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
