@@ -115,14 +115,15 @@ class MainActivity : AppCompatActivity() {
          background = roundedBg("#9905261D", 24f)
          layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
          setOnClickListener {
-             android.app.AlertDialog.Builder(this@MainActivity)
-                 .setTitle("عن التطبيق: نفحات إيمانية")
-                 .setMessage("الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
-                 .setPositiveButton("آمين", null)
-                 .setNegativeButton("رجوع", null)
-
-                 .show()
-         }
+                val dlg = android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("عن التطبيق: نفحات إيمانية")
+                    .setMessage("الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
+                    .setCancelable(false)
+                    .setPositiveButton("آمين", null)
+                    .show()
+                dlg.window?.setLayout(-1, -2)
+                dlg.findViewById<android.widget.TextView>(android.R.id.message)?.textSize = 19f
+            }
      }
      root.addView(btnAbout)
 
