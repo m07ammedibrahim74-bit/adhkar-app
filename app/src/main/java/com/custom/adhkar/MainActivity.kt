@@ -14,6 +14,7 @@ class MainActivity : AppCompatActivity() {
         "لا إله إلا الله",
         "سيد الاستغفار"
     )
+
     private val freqLabels = arrayOf(
         "كل 15 دقيقة",
         "كل 30 دقيقة",
@@ -35,7 +36,7 @@ class MainActivity : AppCompatActivity() {
         }
         val root = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(40, 56, 40, 48)
+            setPadding(36, 48, 36, 48)
         }
         val title = android.widget.TextView(this).apply {
             text = "نفحات إيمانية"
@@ -49,39 +50,65 @@ class MainActivity : AppCompatActivity() {
             textSize = 14f
             gravity = android.view.Gravity.CENTER
             setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
-            setPadding(0, 4, 0, 24)
+            setPadding(0, 4, 0, 20)
         }
-        root.addView(title)
-        root.addView(subtitle)
-        val switches = mutableListOf<android.widget.Switch>()
+        root.addView(title); root.addView(subtitle)
+        val tabBar = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
+        }
+        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار")
+        val tabs = mutableListOf<android.widget.Button>()
+        val pages = List(3) {
+            android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                visibility = if (it == 0) android.view.View.VISIBLE else android.view.View.GONE
+            }
+        }
+        tabNames.forEachIndexed { tIdx, tName ->
+            val tabBtn = android.widget.Button(this).apply {
+                text = tName
+                textSize = 12f
+                setTextColor(android.graphics.Color.WHITE)
+                background = roundedBg(if (tIdx == 0) "#D4AF37" else "#6605261D", 18f)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 2) 8 else 0 }
+                setOnClickListener {
+                    tabs.forEachIndexed { i, b -> b.background = roundedBg(if (i == tIdx) "#D4AF37" else "#6605261D", 18f) }
+                    pages.forEachIndexed { i, p -> p.visibility = if (i == tIdx) android.view.View.VISIBLE else android.view.View.GONE }
+                }
+            }
+            tabs.add(tabBtn); tabBar.addView(tabBtn)
+        }
+        root.addView(tabBar)
         adhkarList.forEachIndexed { idx, name ->
             val id = idx + 1
+            val targetPage = when (id) {
+                1, 2, 3 -> 0
+                4, 5, 7 -> 1
+                else -> 2
+            }
             val card = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 setPadding(28, 22, 28, 22)
-                background = roundedBg("#9905261D", 24f)
+                background = roundedBg(if (prefs.getBoolean("ACTIVE_$id", false)) "#990D47A1" else "#9905261D", 24f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
             }
             val sw = android.widget.Switch(this).apply {
                 text = name; textSize = 18f; setTextColor(android.graphics.Color.WHITE)
                 isChecked = prefs.getBoolean("ACTIVE_$id", false)
             }
-            switches.add(sw); card.addView(sw)
+            card.addView(sw)
             val row = android.widget.LinearLayout(this).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 setPadding(0, 14, 0, 0)
             }
             val btnTime = android.widget.Button(this).apply {
-                text = formatScheduleText(prefs, id)
-                textSize = 12f
-                setTextColor(android.graphics.Color.WHITE)
+                text = formatScheduleText(prefs, id); textSize = 12f; setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg("#1B5E20", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 12 }
             }
             val btnPlay = android.widget.Button(this).apply {
-                text = "تجربة الصوت"
-                textSize = 12f
-                setTextColor(android.graphics.Color.WHITE)
+                text = "تجربة الصوت"; textSize = 12f; setTextColor(android.graphics.Color.WHITE)
                 background = roundedBg("#2E7D32", 18f)
                 layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
             }
@@ -89,45 +116,35 @@ class MainActivity : AppCompatActivity() {
             sw.setOnCheckedChangeListener { _, isChecked ->
                 prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
                 card.background = roundedBg(if (isChecked) "#990D47A1" else "#9905261D", 24f)
-                if (isChecked) AdhkarReceiver.scheduleForSound(this, id)
-                else AdhkarReceiver.cancelForSound(this, id)
+                if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
             }
             btnPlay.setOnClickListener {
                 val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id) }
                 if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
             }
             btnTime.setOnClickListener {
-                android.app.AlertDialog.Builder(this)
-                    .setTitle("موعد وتكرار: $name")
-                    .setItems(freqLabels) { _, which ->
-                        val h = prefs.getInt("HOUR_$id", 9)
-                        val m = prefs.getInt("MIN_$id", 0)
-                        android.app.TimePickerDialog(this, { _, selH, selM ->
-                            saveSchedule(prefs, id, which, selH, selM, btnTime, sw)
-                        }, h, m, false).show()
-                    }.show()
+                android.app.AlertDialog.Builder(this).setTitle("موعد وتكرار: $name").setItems(freqLabels) { _, which ->
+                    val h = prefs.getInt("HOUR_$id", 9); val m = prefs.getInt("MIN_$id", 0)
+                    android.app.TimePickerDialog(this, { _, selH, selM -> saveSchedule(prefs, id, which, selH, selM, btnTime, sw) }, h, m, false).show()
+                }.show()
             }
-            root.addView(card)
+            pages[targetPage].addView(card)
         }
-             val btnAbout = android.widget.Button(this).apply {
-         text = "عن التطبيق"
-         textSize = 16f
-         setTextColor(android.graphics.Color.WHITE)
-         background = roundedBg("#9905261D", 24f)
-         layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
-         setOnClickListener {
+        pages.forEach { root.addView(it) }
+        val btnAbout = android.widget.Button(this).apply {
+            text = "عن التطبيق"; textSize = 16f; setTextColor(android.graphics.Color.WHITE)
+            background = roundedBg("#9905261D", 24f)
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 }
+            setOnClickListener {
                 val dlg = android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle("عن التطبيق: نفحات إيمانية")
                     .setMessage("الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ.")
-                    .setCancelable(false)
-                    .setPositiveButton("آمين", null)
-                    .show()
+                    .setCancelable(false).setPositiveButton("آمين", null).show()
                 dlg.window?.setLayout(-1, -2)
                 dlg.findViewById<android.widget.TextView>(android.R.id.message)?.textSize = 19f
             }
-     }
-     root.addView(btnAbout)
-
+        }
+        root.addView(btnAbout)
         scroll.addView(root)
         setContentView(scroll)
         askPermissions()
@@ -135,14 +152,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveSchedule(p: android.content.SharedPreferences, id: Int, freq: Int, h: Int, m: Int, btn: android.widget.Button, sw: android.widget.Switch) {
         p.edit().putInt("FREQ_$id", freq).putInt("HOUR_$id", h).putInt("MIN_$id", m).putBoolean("ACTIVE_$id", true).apply()
-        btn.text = formatScheduleText(p, id)
-        sw.isChecked = true
+        btn.text = formatScheduleText(p, id); sw.isChecked = true
         AdhkarReceiver.scheduleForSound(this, id)
     }
+
     private fun formatScheduleText(p: android.content.SharedPreferences, id: Int): String {
         val freq = p.getInt("FREQ_$id", AdhkarReceiver.FREQ_1H)
-        val h = p.getInt("HOUR_$id", 9)
-        val m = p.getInt("MIN_$id", 0)
+        val h = p.getInt("HOUR_$id", 9); val m = p.getInt("MIN_$id", 0)
         val label = freqLabels.getOrElse(freq) { "كل ساعة" }
         val h12 = if (h % 12 == 0) 12 else h % 12
         return String.format("%s (%02d:%02d)", label, h12, m)
