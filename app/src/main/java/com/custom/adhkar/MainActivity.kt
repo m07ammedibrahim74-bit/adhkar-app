@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(36, 48, 36, 48)
         }
         val title = android.widget.TextView(this).apply {
-            text = "نفحات إيمانية"
+            text = "أذكر الله"
             textSize = 32f
             gravity = android.view.Gravity.CENTER
             setTypeface(null, android.graphics.Typeface.BOLD)
