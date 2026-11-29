@@ -57,8 +57,9 @@ class AudioPlayerService : Service() {
             val notification = NotificationCompat.Builder(this, channelId)
                 .setContentTitle("أذكر الله")
                 .setContentText(dhikrName)
-                .setSmallIcon(R.drawable.app_icon)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
+
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
