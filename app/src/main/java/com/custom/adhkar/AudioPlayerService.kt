@@ -51,13 +51,13 @@ class AudioPlayerService : Service() {
                 6 -> "أحب الكلام إلى الله"
                 7 -> "لا إله إلا الله"
                 8 -> "سيد الاستغفار"
-                else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحات إيمانية"
+                else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "أذكر الله"
             }
 
             val notification = NotificationCompat.Builder(this, channelId)
-                .setContentTitle("نفحات إيمانية")
+                .setContentTitle("أذكر الله")
                 .setContentText(dhikrName)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setSmallIcon(R.drawable.app_icon)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
