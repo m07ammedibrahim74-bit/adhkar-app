@@ -57,8 +57,10 @@ class MainActivity : AppCompatActivity() {
             gravity = android.view.Gravity.CENTER
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
-        }
-       
+       setPadding(0, 0, 0, 24)
+ }
+            root.addView(title)
+            
         val tabBar = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
@@ -118,7 +120,13 @@ class MainActivity : AppCompatActivity() {
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
             setOnClickListener { showAboutDialog() }
         }
+                val spacer = android.widget.Space(this).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        root.addView(spacer)
         root.addView(btnAbout)
+
+        scroll.isFillViewport = true
 
         scroll.addView(root)
         setContentView(scroll)
