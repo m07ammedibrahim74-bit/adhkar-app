@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -39,6 +40,12 @@ class AudioPlayerService : Service() {
         val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
         val isPreview = intent?.getBooleanExtra("IS_PREVIEW", false) ?: false
 
+        // فحص وضع عدم الإزعاج أو وجود مكالمة نشطة (في حالة التنبيه التلقائي فقط وليس المعاينة)
+        if (!isPreview && shouldSilenceAudio()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         if (!isPreview) {
             createNotificationChannel()
             val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
@@ -59,7 +66,6 @@ class AudioPlayerService : Service() {
                 .setContentText(dhikrName)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
-
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .build()
@@ -71,14 +77,40 @@ class AudioPlayerService : Service() {
         return START_NOT_STICKY
     }
 
+    // دالة للتحقق من تفعيل وضع عدم الإزعاج أو وجود مكالمة جارية أو رنين
+    private fun shouldSilenceAudio(): Boolean {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val filter = notificationManager.currentInterruptionFilter
+            // لو وضع عدم الإزعاج مفعل بأي درجة (كلي، أولوية فقط، أو منبهات فقط)
+            if (filter != NotificationManager.INTERRUPTION_FILTER_ALL) {
+                return true
+            }
+        }
+
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        // لو الموبايل في مكالمة حالياً أو بيرن أو في وضع صامت/اهتزاز
+        if (audioManager.mode == AudioManager.MODE_IN_CALL ||
+            audioManager.mode == AudioManager.MODE_IN_COMMUNICATION ||
+            audioManager.mode == AudioManager.MODE_RINGTONE ||
+            audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
+        ) {
+            return true
+        }
+
+        return false
+    }
+
     private fun playAudio(index: Int, isPreview: Boolean) {
         mediaPlayer?.release()
-        val player: MediaPlayer? = if (index >= 100) {
+        mediaPlayer = null
+
+        val uri: Uri? = if (index >= 100) {
             val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
             val path = prefs.getString("CUSTOM_PATH_$index", null)
             val file = if (path != null) File(path) else null
             if (file != null && file.exists()) {
-                MediaPlayer.create(this, Uri.fromFile(file))
+                Uri.fromFile(file)
             } else {
                 null
             }
@@ -94,36 +126,50 @@ class AudioPlayerService : Service() {
                 8 -> R.raw.dhikr_8
                 else -> R.raw.dhikr_1
             }
-            MediaPlayer.create(this, resId)
+            Uri.parse("android.resource://$packageName/$resId")
         }
 
-        if (player == null) {
+        if (uri == null) {
             stopForeground(true)
             stopSelf()
             return
         }
 
-        mediaPlayer = player.apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .build()
-            )
-            setOnCompletionListener {
-                if (isPreview) {
-                    stopSelf()
-                } else {
-                    handler.postDelayed(stopRunnable, 60000L)
+        try {
+            val attributes = AudioAttributes.Builder()
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                // لو معاينة داخل التطبيق يشتغل على الميديا، لو تنبيه تلقائي يشتغل كإشعار عادي
+                .setUsage(if (isPreview) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_NOTIFICATION)
+                .build()
+
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(attributes)
+                setDataSource(applicationContext, uri)
+                prepare()
+                setOnCompletionListener {
+                    if (isPreview) {
+                        stopSelf()
+                    } else {
+                        handler.postDelayed(stopRunnable, 60000L)
+                    }
                 }
+                start()
             }
-            start()
+        } catch (e: Exception) {
+            stopForeground(true)
+            stopSelf()
         }
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "تنبيهات الأذكار", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) }
+            val channel = NotificationChannel(
+                channelId,
+                "تنبيهات الأذكار",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                setSound(null, null)
+            }
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
     }
