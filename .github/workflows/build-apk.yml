@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Release APK
 
 on:
   push:
@@ -21,16 +21,30 @@ jobs:
       - name: Setup Gradle
         uses: gradle/gradle-build-action@v3
 
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkey -v \
+            -keystore app/adhkar-release.keystore \
+            -alias adhkar_key \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass adhkar2026 \
+            -keypass adhkar2026 \
+            -dname "CN=Adhkar App, OU=Community, O=Adhkar, L=Cairo, S=Cairo, C=EG"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew || true
 
-      - name: Generate Gradle Wrapper and Build Debug APK
+      - name: Generate Gradle Wrapper and Build Release APK
         run: |
           gradle wrapper --gradle-version 8.7
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload APK Artifact
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: adhkar-app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: adhkar-app-release-v1.1
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/adhkar-release.keystore
