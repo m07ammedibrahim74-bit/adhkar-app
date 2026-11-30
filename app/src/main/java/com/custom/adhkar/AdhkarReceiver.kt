@@ -62,7 +62,22 @@ class AdhkarReceiver : BroadcastReceiver() {
             val minute = prefs.getInt("MIN_$soundIndex", 0)
 
             val triggerAt = computeNextTrigger(freq, hour, minute)
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, buildPendingIntent(context, soundIndex))
+            val pendingIntent = buildPendingIntent(context, soundIndex)
+
+            // استخدام setAlarmClock لضمان دقة الميعاد بنسبة 100% وكسر وضع السكون (Doze Mode)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                val showIntent = Intent(context, MainActivity::class.java)
+                val showPendingIntent = PendingIntent.getActivity(
+                    context,
+                    soundIndex + 1000,
+                    showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerAt, showPendingIntent)
+                alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
+            } else {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+            }
         }
 
         fun cancelForSound(context: Context, soundIndex: Int) {
@@ -100,7 +115,8 @@ class AdhkarReceiver : BroadcastReceiver() {
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }
-            while (cal.timeInMillis <= now) cal.timeInMillis += stepMillis
+            // إضافة هامش 2 ثانية لتجنب التكرار الفوري في نفس الثانية
+            while (cal.timeInMillis <= now + 2000L) cal.timeInMillis += stepMillis
             return cal.timeInMillis
         }
     }
