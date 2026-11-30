@@ -40,12 +40,7 @@ class AudioPlayerService : Service() {
         val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
         val isPreview = intent?.getBooleanExtra("IS_PREVIEW", false) ?: false
 
-        // فحص وضع عدم الإزعاج أو وجود مكالمة نشطة (في حالة التنبيه التلقائي فقط وليس المعاينة)
-        if (!isPreview && shouldSilenceAudio()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
+        // 1. إظهار الإشعار البصري دائماً في حالة التنبيه التلقائي
         if (!isPreview) {
             createNotificationChannel()
             val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
@@ -73,23 +68,27 @@ class AudioPlayerService : Service() {
             startForeground(101, notification)
         }
 
+        // 2. فحص حالة عدم الإزعاج أو المكالمة: لو مفعلين، نتخطى الصوت فقط ونبقي الإشعار البصري لمدة دقيقة
+        if (!isPreview && shouldSilenceAudio()) {
+            handler.postDelayed(stopRunnable, 60000L)
+            return START_NOT_STICKY
+        }
+
+        // 3. تشغيل الصوت في الحالة الطبيعية أو المعاينة
         playAudio(soundIndex, isPreview)
         return START_NOT_STICKY
     }
 
-    // دالة للتحقق من تفعيل وضع عدم الإزعاج أو وجود مكالمة جارية أو رنين
     private fun shouldSilenceAudio(): Boolean {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val filter = notificationManager.currentInterruptionFilter
-            // لو وضع عدم الإزعاج مفعل بأي درجة (كلي، أولوية فقط، أو منبهات فقط)
             if (filter != NotificationManager.INTERRUPTION_FILTER_ALL) {
                 return true
             }
         }
 
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        // لو الموبايل في مكالمة حالياً أو بيرن أو في وضع صامت/اهتزاز
         if (audioManager.mode == AudioManager.MODE_IN_CALL ||
             audioManager.mode == AudioManager.MODE_IN_COMMUNICATION ||
             audioManager.mode == AudioManager.MODE_RINGTONE ||
@@ -138,7 +137,6 @@ class AudioPlayerService : Service() {
         try {
             val attributes = AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                // لو معاينة داخل التطبيق يشتغل على الميديا، لو تنبيه تلقائي يشتغل كإشعار عادي
                 .setUsage(if (isPreview) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_NOTIFICATION)
                 .build()
 
