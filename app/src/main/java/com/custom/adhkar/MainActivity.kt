@@ -58,15 +58,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(android.graphics.Color.WHITE)
         }
-        val subtitle = android.widget.TextView(this).apply {
-            text = "(تصميم محمد الدسوقي)"
-            textSize = 21f
-            gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.parseColor("#E0E0E0"))
-            setPadding(0, 4, 0, 22)
-        }
-        root.addView(title); root.addView(subtitle)
-
+       
         val tabBar = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
@@ -388,7 +380,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(android.graphics.Color.parseColor("#B3000000"))
         }
         val dlgTitle = android.widget.TextView(this).apply {
-            text = "عن التطبيق: نفحات إيمانية"
+            text = "عن التطبيق: أذكر الله"
             textSize = 24f
             gravity = android.view.Gravity.CENTER
             setTypeface(null, android.graphics.Typeface.BOLD)
