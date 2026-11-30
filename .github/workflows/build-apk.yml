@@ -23,15 +23,17 @@ jobs:
 
       - name: Generate Release Keystore
         run: |
-          keytool -genkey -v \
-            -keystore app/adhkar-release.keystore \
-            -alias adhkar_key \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass adhkar2026 \
-            -keypass adhkar2026 \
-            -dname "CN=Adhkar App, OU=Community, O=Adhkar, L=Cairo, S=Cairo, C=EG"
+          if [ ! -f app/adhkar-release.keystore ]; then
+            keytool -genkey -v \
+              -keystore app/adhkar-release.keystore \
+              -alias adhkar_key \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass adhkar2026 \
+              -keypass adhkar2026 \
+              -dname "CN=Adhkar App, OU=Community, O=Adhkar, L=Cairo, S=Cairo, C=EG"
+          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew || true
@@ -40,11 +42,12 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.7
           ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Ozkor-Allah-v1.1.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: adhkar-app-release-v1.1
+          name: Ozkor-Allah-v1.1
           path: |
-            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/Ozkor-Allah-v1.1.apk
             app/adhkar-release.keystore
