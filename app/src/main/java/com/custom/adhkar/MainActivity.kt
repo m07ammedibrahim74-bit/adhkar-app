@@ -1,12 +1,36 @@
 package com.custom.adhkar
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.OpenableColumns
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.Window
+import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
+
+    private val colorBg = "#F7F3E8"
+    private val colorCard = "#EFE8D5"
+    private val colorCardBorder = "#D5CBB3"
+    private val colorPrimary = "#115E3B"
+    private val colorPrimaryLight = "#E1EFE7"
+    private val colorTextDark = "#1E2421"
+    private val colorTextMuted = "#5A635E"
+    private val colorDanger = "#B71C1C"
 
     private val adhkarList = listOf(
         "الصلاة على النبي 1",
@@ -28,211 +52,473 @@ class MainActivity : AppCompatActivity() {
         "يومياً - صباحاً ومساءً"
     )
 
-       private var customContainer: android.widget.LinearLayout? = null
+    data class ReadDhikr(val title: String, val text: String, val targetCount: Int)
+
+    private val readableAdhkar = listOf(
+        ReadDhikr(
+            "سيد الاستغفار",
+            "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.",
+            1
+        ),
+        ReadDhikr(
+            "أذكار الصباح والمساء",
+            "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.",
+            3
+        ),
+        ReadDhikr(
+            "الرضا بالله رباً",
+            "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا.",
+            3
+        ),
+        ReadDhikr(
+            "التسبيح المضاعف",
+            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ: عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ.",
+            3
+        ),
+        ReadDhikr(
+            "الصلاة على النبي ﷺ",
+            "اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ.",
+            10
+        ),
+        ReadDhikr(
+            "الباقيات الصالحات",
+            "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ.",
+            33
+        ),
+        ReadDhikr(
+            "الاستغفار والتوبة",
+            "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لَا إِلَهَ إِلَّا هُوَ الْحَيَّ الْقَيُّومَ وَأَتُوبُ إِلَيْهِ.",
+            100
+        )
+    )
+
+    private var customContainer: LinearLayout? = null
+    private var playingId: Int = -1
+    private var playingBtn: Button? = null
+    private var readTextSize = 19f
+    private val readTextViews = mutableListOf<TextView>()
 
     private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             askNameForAudio(uri)
         }
     }
-
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = 5894
+        window.statusBarColor = Color.parseColor(colorBg)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
 
         val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
-        val scroll = android.widget.ScrollView(this).apply {
+
+        val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundResource(R.drawable.background)
+            setBackgroundColor(Color.parseColor(colorBg))
         }
-        val root = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(36, 48, 36, 48)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(36, 44, 36, 48)
         }
-        val title = android.widget.TextView(this).apply {
-            text = "أذكر الله"
+
+        val title = TextView(this).apply {
+            text = "نفحـــات"
             textSize = 32f
-            gravity = android.view.Gravity.CENTER
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.WHITE)
-       setPadding(0, 0, 0, 24)
- }
-            root.addView(title)
-            
-        val tabBar = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            setPadding(0, 0, 0, 6)
         }
-        val tabNames = listOf("الصلاة على النبي", "التسبيح والتهليل", "كنوز الأذكار")
-        val tabs = mutableListOf<android.widget.Button>()
+        val subtitle = TextView(this).apply {
+            text = "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(colorTextMuted))
+            setPadding(0, 0, 0, 28)
+        }
+        root.addView(title)
+        root.addView(subtitle)
+
+        val tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 28 }
+        }
+
+        val tabNames = listOf("الأذكار الصوتية", "أذكار مقروءة", "حول")
+        val tabs = mutableListOf<Button>()
         val pages = List(3) {
-            android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                visibility = if (it == 0) android.view.View.VISIBLE else android.view.View.GONE
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = if (it == 0) View.VISIBLE else View.GONE
             }
         }
+
         tabNames.forEachIndexed { tIdx, tName ->
-            val tabBtn = android.widget.Button(this).apply {
+            val tabBtn = Button(this).apply {
                 text = tName
                 textSize = 15f
-                setTextColor(android.graphics.Color.WHITE)
-                background = roundedBg(if (tIdx == 0) "#D4AF37" else "#6605261D", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = if (tIdx < 2) 8 else 0 }
+                isAllCaps = false
+                setTypeface(null, if (tIdx == 0) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (tIdx == 0) "#FFFFFF" else colorTextDark))
+                background = if (tIdx == 0) pillBg(colorPrimary, null) else pillBg(colorCard, colorCardBorder)
+                elevation = if (tIdx == 0) 4f else 0f
+                setPadding(12, 16, 12, 16)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = if (tIdx < 2) 10 else 0
+                }
                 setOnClickListener {
-                    tabs.forEachIndexed { i, b -> b.background = roundedBg(if (i == tIdx) "#D4AF37" else "#6605261D", 18f) }
-                    pages.forEachIndexed { i, p -> p.visibility = if (i == tIdx) android.view.View.VISIBLE else android.view.View.GONE }
+                    tabs.forEachIndexed { i, b ->
+                        val active = (i == tIdx)
+                        b.background = if (active) pillBg(colorPrimary, null) else pillBg(colorCard, colorCardBorder)
+                        b.setTextColor(Color.parseColor(if (active) "#FFFFFF" else colorTextDark))
+                        b.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+                        b.elevation = if (active) 4f else 0f
+                    }
+                    pages.forEachIndexed { i, p ->
+                        p.visibility = if (i == tIdx) View.VISIBLE else View.GONE
+                    }
                 }
             }
-            tabs.add(tabBtn); tabBar.addView(tabBtn)
+            tabs.add(tabBtn)
+            tabBar.addView(tabBtn)
         }
         root.addView(tabBar)
 
-        adhkarList.forEachIndexed { idx, name ->
-            val id = idx + 1
-            val targetPage = when (id) {
-                1, 2, 3 -> 0
-                4, 5, 7 -> 1
-                else -> 2
-            }
-            pages[targetPage].addView(createDhikrCard(prefs, id, name, isCustom = false))
-        }
-        pages.forEach { root.addView(it) }
-
-        val btnMyAdhkar = android.widget.Button(this).apply {
-            text = "أذكاري (إضافة أذكار خاصة)"
-            textSize = 19f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#D4AF37", 24f)
-            setPadding(0, 18, 0, 18)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
+        val btnMyAdhkar = Button(this).apply {
+            text = "+ أذكاري الخاصة (إضافة ذكر صوتي)"
+            textSize = 17f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            elevation = 4f
+            setPadding(24, 22, 24, 22)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
             setOnClickListener { showMyAdhkarDialog() }
         }
-        root.addView(btnMyAdhkar)
+        pages[0].addView(btnMyAdhkar)
 
-        val btnAbout = android.widget.Button(this).apply {
-            text = "عن التطبيق"
-            textSize = 19f
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#9905261D", 24f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
-            setOnClickListener { showAboutDialog() }
+        adhkarList.forEachIndexed { idx, name ->
+            val id = idx + 1
+            pages[0].addView(createDhikrCard(prefs, id, name, isCustom = false))
         }
-                val spacer = android.widget.Space(this).apply {
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
-        }
-        root.addView(spacer)
-        root.addView(btnAbout)
 
-        scroll.isFillViewport = true
+        buildReadableTab(pages[1])
+        buildAboutTab(pages[2])
+
+        pages.forEach { root.addView(it) }
 
         scroll.addView(root)
         setContentView(scroll)
         askPermissions()
     }
+    private fun buildReadableTab(container: LinearLayout) {
+        val fontBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(colorCard, colorCardBorder, 40f)
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
+        }
+        val fontLabel = TextView(this).apply {
+            text = "حجم خط القراءة:"
+            textSize = 15f
+            setTextColor(Color.parseColor(colorTextDark))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val btnZoomOut = Button(this).apply {
+            text = "أ -"
+            textSize = 15f
+            setTextColor(Color.parseColor(colorPrimary))
+            background = pillBg(colorBg, colorCardBorder)
+            layoutParams = LinearLayout.LayoutParams(110, 80).apply { marginEnd = 10 }
+            setOnClickListener {
+                if (readTextSize > 15f) {
+                    readTextSize -= 2f
+                    readTextViews.forEach { it.textSize = readTextSize }
+                }
+            }
+        }
+        val btnZoomIn = Button(this).apply {
+            text = "أ +"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            layoutParams = LinearLayout.LayoutParams(110, 80)
+            setOnClickListener {
+                if (readTextSize < 30f) {
+                    readTextSize += 2f
+                    readTextViews.forEach { it.textSize = readTextSize }
+                }
+            }
+        }
+        fontBar.addView(fontLabel)
+        fontBar.addView(btnZoomOut)
+        fontBar.addView(btnZoomIn)
+        container.addView(fontBar)
+
+        readableAdhkar.forEach { dhikr ->
+            var currentCount = 0
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(28, 24, 28, 24)
+                background = cardBg(colorCard, colorCardBorder, 36f)
+                elevation = 2f
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+            }
+
+            val headerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 12)
+            }
+            val titleTv = TextView(this).apply {
+                text = dhikr.title
+                textSize = 17f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(colorPrimary))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            val resetBtn = TextView(this).apply {
+                text = "إعادة ↺"
+                textSize = 13f
+                setTextColor(Color.parseColor(colorTextMuted))
+                setPadding(16, 6, 16, 6)
+            }
+            headerRow.addView(titleTv)
+            headerRow.addView(resetBtn)
+
+            val bodyTv = TextView(this).apply {
+                text = dhikr.text
+                textSize = readTextSize
+                setLineSpacing(10f, 1.25f)
+                setTextColor(Color.parseColor(colorTextDark))
+                setPadding(0, 4, 0, 20)
+            }
+            readTextViews.add(bodyTv)
+
+            val counterBtn = Button(this).apply {
+                text = "اضغط للتسبيح  ( 0 / ${dhikr.targetCount} )"
+                textSize = 15f
+                isAllCaps = false
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = pillBg(colorPrimary, null)
+                setPadding(20, 16, 20, 16)
+                layoutParams = LinearLayout.LayoutParams(-1, -2)
+            }
+
+            val onCountAction = {
+                if (currentCount < dhikr.targetCount) {
+                    currentCount++
+                    vibrateShort()
+                    if (currentCount == dhikr.targetCount) {
+                        counterBtn.text = "✓ تم الإتمام (${dhikr.targetCount} / ${dhikr.targetCount})"
+                        counterBtn.background = pillBg("#2E7D32", null)
+                        card.background = cardBg(colorPrimaryLight, colorPrimary, 36f)
+                    } else {
+                        counterBtn.text = "اضغط للتسبيح  ( $currentCount / ${dhikr.targetCount} )"
+                    }
+                }
+            }
+
+            counterBtn.setOnClickListener { onCountAction() }
+            card.setOnClickListener { onCountAction() }
+            resetBtn.setOnClickListener {
+                currentCount = 0
+                counterBtn.text = "اضغط للتسبيح  ( 0 / ${dhikr.targetCount} )"
+                counterBtn.background = pillBg(colorPrimary, null)
+                card.background = cardBg(colorCard, colorCardBorder, 36f)
+            }
+
+            card.addView(headerRow)
+            card.addView(bodyTv)
+            card.addView(counterBtn)
+            container.addView(card)
+        }
+    }
+
+    private fun buildAboutTab(container: LinearLayout) {
+        val infoCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+            background = cardBg(colorCard, colorCardBorder, 36f)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+        }
+        val appTitle = TextView(this).apply {
+            text = "تطبيق نفحـــات"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            setPadding(0, 0, 0, 12)
+        }
+        val appDesc = TextView(this).apply {
+            text = "رفيقك اليومي لذكر الله بالصوت والقراءة، صُمم ليكون خفيفاً، مجانياً بالكامل، وخالياً من أي إعلانات لتبقى في أجواء إيمانية هادئة.\n\nالإصدار: 2.0\nتصميم وتطوير: م / محمد الدسوقي"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setLineSpacing(8f, 1.2f)
+            setTextColor(Color.parseColor(colorTextDark))
+        }
+        infoCard.addView(appTitle)
+        infoCard.addView(appDesc)
+        container.addView(infoCard)
+
+        val duaCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 28, 32, 28)
+            background = cardBg(colorPrimaryLight, colorPrimary, 36f)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
+        }
+        val duaText = TextView(this).apply {
+            text = "« اللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ »"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setLineSpacing(8f, 1.25f)
+            setTextColor(Color.parseColor(colorPrimary))
+        }
+        duaCard.addView(duaText)
+        container.addView(duaCard)
+
+        val btnShare = Button(this).apply {
+            text = "مشاركة التطبيق (الدال على الخير كفاعله)"
+            textSize = 17f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            elevation = 4f
+            setPadding(24, 22, 24, 22)
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+            setOnClickListener {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "تطبيق نفحات للأذكار")
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        "أهديك تطبيق (نفحـــات) للتذكير بالصلاة على النبي ﷺ والأذكار الصوتية والمقروءة بدون إعلانات. اللهم اجعله صدقة جارية لنا ولكم."
+                    )
+                }
+                startActivity(Intent.createChooser(shareIntent, "مشاركة تطبيق نفحات عبر"))
+            }
+        }
+        container.addView(btnShare)
+    }
 
     private fun showMyAdhkarDialog() {
         val dlg = android.app.Dialog(this)
-        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
-        val frame = android.widget.FrameLayout(this).apply { setBackgroundResource(R.drawable.background) }
-        val overlay = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(32, 36, 32, 32)
-            setBackgroundColor(android.graphics.Color.parseColor("#B3000000"))
+            setBackgroundColor(Color.parseColor(colorBg))
         }
-        val header = android.widget.TextView(this).apply {
+        val header = TextView(this).apply {
             text = "أذكاري الخاصة"
-            textSize = 24f
-            gravity = android.view.Gravity.CENTER
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.parseColor("#D4AF37"))
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
             setPadding(0, 0, 0, 20)
         }
-        val btnAdd = android.widget.Button(this).apply {
+        val btnAdd = Button(this).apply {
             text = "+ إضافة ذكر جديد (ملف صوتي)"
-            textSize = 18f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#1B5E20", 20f)
+            textSize = 17f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
             setPadding(0, 18, 0, 18)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
             setOnClickListener { promptAddCustomDhikr() }
         }
-        val listScroll = android.widget.ScrollView(this).apply {
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.52).toInt())
+        val listScroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.50).toInt())
         }
-        customContainer = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
+        customContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
         refreshCustomList()
         listScroll.addView(customContainer)
 
-        val btnClose = android.widget.Button(this).apply {
+        val btnClose = Button(this).apply {
             text = "إغلاق"
-            textSize = 18f
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#9905261D", 20f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(Color.parseColor(colorTextDark))
+            background = pillBg(colorCard, colorCardBorder)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 }
             setOnClickListener { stopAudioPreview(); dlg.dismiss() }
         }
 
-        overlay.addView(header); overlay.addView(btnAdd); overlay.addView(listScroll); overlay.addView(btnClose)
-        frame.addView(overlay)
-        dlg.setContentView(frame)
+        container.addView(header)
+        container.addView(btnAdd)
+        container.addView(listScroll)
+        container.addView(btnClose)
+
+        dlg.setContentView(container)
         val width = (resources.displayMetrics.widthPixels * 0.94).toInt()
         dlg.window?.setLayout(width, -2)
         dlg.show()
     }
 
-        private var playingId: Int = -1
-    private var playingBtn: android.widget.Button? = null
-
-    private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): android.widget.LinearLayout {
-        val card = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(28, 24, 28, 24)
-            background = roundedBg("#9905261D", 24f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
+    private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 22, 28, 22)
+            background = cardBg(colorCard, colorCardBorder, 36f)
+            elevation = 2f
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
         }
-        val sw = android.widget.Switch(this).apply {
+        val sw = Switch(this).apply {
             text = name
-            textSize = 22f
-            setTextColor(android.graphics.Color.WHITE)
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorTextDark))
             isChecked = prefs.getBoolean("ACTIVE_$id", false)
-            styleSwitchBlue(this, isChecked)
+            styleSwitchEmerald(this, isChecked)
         }
         card.addView(sw)
 
-        val row = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.HORIZONTAL
-            setPadding(0, 16, 0, 0)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 18, 0, 0)
         }
-        val btnTime = android.widget.Button(this).apply {
+        val btnTime = Button(this).apply {
             text = formatScheduleText(prefs, id)
             textSize = 14f
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#1B5E20", 18f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 10 }
+            isAllCaps = false
+            setTextColor(Color.parseColor(colorTextDark))
+            background = pillBg(colorBg, colorCardBorder)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1.5f).apply { marginEnd = 10 }
         }
-        val btnPlay = android.widget.Button(this).apply {
-            text = if (playingId == id) "إيقاف الصوت" else "تجربة الصوت"
+        val btnPlay = Button(this).apply {
+            text = if (playingId == id) "■ إيقاف" else "▶ تجربة"
             textSize = 14f
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg(if (playingId == id) "#C62828" else "#2E7D32", 18f)
-            layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 1f)
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(if (playingId == id) colorDanger else colorPrimary, null)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        row.addView(btnTime); row.addView(btnPlay)
+        row.addView(btnTime)
+        row.addView(btnPlay)
 
         if (isCustom) {
-            val btnDel = android.widget.Button(this).apply {
+            val btnDel = Button(this).apply {
                 text = "حذف"
                 textSize = 14f
-                setTextColor(android.graphics.Color.WHITE)
-                background = roundedBg("#B71C1C", 18f)
-                layoutParams = android.widget.LinearLayout.LayoutParams(0, -2, 0.7f).apply { marginStart = 10 }
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = pillBg(colorDanger, null)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 0.7f).apply { marginStart = 10 }
                 setOnClickListener {
                     if (playingId == id) stopAudioPreview()
                     deleteCustomDhikr(id)
@@ -244,7 +530,7 @@ class MainActivity : AppCompatActivity() {
 
         sw.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("ACTIVE_$id", isChecked).apply()
-            styleSwitchBlue(sw, isChecked)
+            styleSwitchEmerald(sw, isChecked)
             if (isChecked) AdhkarReceiver.scheduleForSound(this, id) else AdhkarReceiver.cancelForSound(this, id)
         }
         btnPlay.setOnClickListener {
@@ -252,47 +538,50 @@ class MainActivity : AppCompatActivity() {
                 stopAudioPreview()
             } else {
                 playingBtn?.apply {
-                    text = "تجربة الصوت"
-                    background = roundedBg("#2E7D32", 18f)
+                    text = "▶ تجربة"
+                    background = pillBg(colorPrimary, null)
                 }
                 playingId = id
                 playingBtn = btnPlay
-                btnPlay.text = "إيقاف الصوت"
-                btnPlay.background = roundedBg("#C62828", 18f)
+                btnPlay.text = "■ إيقاف"
+                btnPlay.background = pillBg(colorDanger, null)
 
-                val intent = android.content.Intent(this, AudioPlayerService::class.java).apply { putExtra("SOUND_INDEX", id); putExtra("IS_PREVIEW", true) }
+                val intent = Intent(this, AudioPlayerService::class.java).apply {
+                    putExtra("SOUND_INDEX", id)
+                    putExtra("IS_PREVIEW", true)
+                }
                 startService(intent)
-
             }
         }
         btnTime.setOnClickListener {
             android.app.AlertDialog.Builder(this).setTitle("موعد وتكرار: $name").setItems(freqLabels) { _, which ->
-                val h = prefs.getInt("HOUR_$id", 9); val m = prefs.getInt("MIN_$id", 0)
-                android.app.TimePickerDialog(this, { _, selH, selM -> saveSchedule(prefs, id, which, selH, selM, btnTime, sw) }, h, m, false).show()
+                val h = prefs.getInt("HOUR_$id", 9)
+                val m = prefs.getInt("MIN_$id", 0)
+                android.app.TimePickerDialog(this, { _, selH, selM ->
+                    saveSchedule(prefs, id, which, selH, selM, btnTime, sw)
+                }, h, m, false).show()
             }.show()
         }
         return card
     }
-
     private fun stopAudioPreview() {
-        val stopIntent = android.content.Intent(this, AudioPlayerService::class.java).apply { action = "STOP_AUDIO" }
+        val stopIntent = Intent(this, AudioPlayerService::class.java).apply { action = "STOP_AUDIO" }
         startService(stopIntent)
         playingBtn?.apply {
-            text = "تجربة الصوت"
-            background = roundedBg("#2E7D32", 18f)
+            text = "▶ تجربة"
+            background = pillBg(colorPrimary, null)
         }
         playingId = -1
         playingBtn = null
     }
 
-
-       private fun promptAddCustomDhikr() {
+    private fun promptAddCustomDhikr() {
         pickAudioLauncher.launch("audio/*")
     }
 
     private fun askNameForAudio(uri: Uri) {
         val defaultName = getFileNameFromUri(uri).substringBeforeLast(".")
-        val input = android.widget.EditText(this).apply {
+        val input = EditText(this).apply {
             setText(defaultName)
             setSelection(text.length)
             hint = "اكتب اسم الذكر هنا"
@@ -314,7 +603,7 @@ class MainActivity : AppCompatActivity() {
     private fun getFileNameFromUri(uri: Uri): String {
         var name = "ذكر مضاف"
         contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (cursor.moveToFirst() && idx >= 0) name = cursor.getString(idx)
         }
         return name
@@ -337,9 +626,9 @@ class MainActivity : AppCompatActivity() {
                 .putString("CUSTOM_PATH_$nextId", destFile.absolutePath)
                 .apply()
             refreshCustomList()
-            android.widget.Toast.makeText(this, "تمت إضافة الذكر بنجاح", android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "تمت إضافة الذكر بنجاح", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            android.widget.Toast.makeText(this, "حدث خطأ أثناء حفظ الملف الصوتي", android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "حدث خطأ أثناء حفظ الملف الصوتي", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -371,86 +660,66 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun styleSwitchBlue(sw: android.widget.Switch, isChecked: Boolean) {
-        val thumbColor = if (isChecked) android.graphics.Color.parseColor("#2196F3") else android.graphics.Color.parseColor("#BDBDBD")
-        val trackColor = if (isChecked) android.graphics.Color.parseColor("#90CAF9") else android.graphics.Color.parseColor("#757575")
+    private fun styleSwitchEmerald(sw: Switch, isChecked: Boolean) {
+        val thumbColor = if (isChecked) Color.parseColor(colorPrimary) else Color.parseColor("#9E9E9E")
+        val trackColor = if (isChecked) Color.parseColor("#A5D6A7") else Color.parseColor("#D5CBB3")
         sw.thumbDrawable?.setTint(thumbColor)
         sw.trackDrawable?.setTint(trackColor)
     }
 
-    private fun showAboutDialog() {
-        val dlg = android.app.Dialog(this)
-        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        val frame = android.widget.FrameLayout(this).apply { setBackgroundResource(R.drawable.background) }
-        val overlay = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(44, 52, 44, 44)
-            setBackgroundColor(android.graphics.Color.parseColor("#B3000000"))
-        }
-        val dlgTitle = android.widget.TextView(this).apply {
-            text = "عن التطبيق: أذكر الله"
-            textSize = 24f
-            gravity = android.view.Gravity.CENTER
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.parseColor("#D4AF37"))
-            setPadding(0, 0, 0, 24)
-        }
-        val dlgMsg = android.widget.TextView(this).apply {
-            text = "الإصدار: 1.0\nمن تصميم / محمد الدسوقي\n\nاللهم اجعل هذا العمل خالصاً لوجهك الكريم، واغفر لصاحبه ولمن ساهم فيه ولوالديه، وارزقهم شفاعة حبيبك المصطفى ﷺ."
-            textSize = 21f
-            gravity = android.view.Gravity.CENTER
-            setLineSpacing(10f, 1.15f)
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding(0, 0, 0, 36)
-        }
-        val btnOk = android.widget.Button(this).apply {
-            text = "آمين"
-            textSize = 20f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(android.graphics.Color.WHITE)
-            background = roundedBg("#D4AF37", 20f)
-            setPadding(0, 18, 0, 18)
-            layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2)
-            setOnClickListener { dlg.dismiss() }
-        }
-        overlay.addView(dlgTitle); overlay.addView(dlgMsg); overlay.addView(btnOk)
-        frame.addView(overlay)
-        dlg.setContentView(frame)
-        dlg.setCancelable(false)
-        val width = (resources.displayMetrics.widthPixels * 0.92).toInt()
-        dlg.window?.setLayout(width, -2)
-        dlg.show()
-    }
-
-    private fun saveSchedule(p: android.content.SharedPreferences, id: Int, freq: Int, h: Int, m: Int, btn: android.widget.Button, sw: android.widget.Switch) {
+    private fun saveSchedule(p: android.content.SharedPreferences, id: Int, freq: Int, h: Int, m: Int, btn: Button, sw: Switch) {
         p.edit().putInt("FREQ_$id", freq).putInt("HOUR_$id", h).putInt("MIN_$id", m).putBoolean("ACTIVE_$id", true).apply()
-        btn.text = formatScheduleText(p, id); sw.isChecked = true
+        btn.text = formatScheduleText(p, id)
+        sw.isChecked = true
         AdhkarReceiver.scheduleForSound(this, id)
     }
 
     private fun formatScheduleText(p: android.content.SharedPreferences, id: Int): String {
         val freq = p.getInt("FREQ_$id", AdhkarReceiver.FREQ_1H)
-        val h = p.getInt("HOUR_$id", 9); val m = p.getInt("MIN_$id", 0)
+        val h = p.getInt("HOUR_$id", 9)
+        val m = p.getInt("MIN_$id", 0)
         val label = freqLabels.getOrElse(freq) { "كل ساعة" }
         val h12 = if (h % 12 == 0) 12 else h % 12
         return String.format("%s (%02d:%02d)", label, h12, m)
     }
 
-    private fun roundedBg(hex: String, r: Float) = android.graphics.drawable.GradientDrawable().apply {
-        setColor(android.graphics.Color.parseColor(hex)); cornerRadius = r
+    private fun pillBg(fillHex: String, strokeHex: String?) = GradientDrawable().apply {
+        setColor(Color.parseColor(fillHex))
+        cornerRadius = 100f
+        if (strokeHex != null) {
+            setStroke(3, Color.parseColor(strokeHex))
+        }
     }
 
-        @android.annotation.SuppressLint("BatteryLife")
-    private fun askPermissions() {
-        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
-            if (!am.canScheduleExactAlarms()) startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+    private fun cardBg(fillHex: String, strokeHex: String?, radius: Float) = GradientDrawable().apply {
+        setColor(Color.parseColor(fillHex))
+        cornerRadius = radius
+        if (strokeHex != null) {
+            setStroke(3, Color.parseColor(strokeHex))
         }
-        if (android.os.Build.VERSION.SDK_INT >= 23) {
+    }
+
+    private fun vibrateShort() {
+        val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            v.vibrate(35)
+        }
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun askPermissions() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
+        if (Build.VERSION.SDK_INT >= 31) {
+            val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+            if (!am.canScheduleExactAlarms()) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
             val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
             if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
                 startActivity(intent)
