@@ -42,10 +42,10 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.7
           ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Ozkor-Allah-v1.1.apk
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Nafahat-v2.0.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ozkor-Allah-v1.1
-          path: app/build/outputs/apk/release/Ozkor-Allah-v1.1.apk
+          name: Nafahat-v2.0
+          path: app/build/outputs/apk/release/Nafahat-v2.0.apk
