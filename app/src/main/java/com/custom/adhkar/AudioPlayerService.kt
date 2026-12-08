@@ -32,7 +32,6 @@ class AudioPlayerService : Service() {
         val soundIndex = intent?.getIntExtra("SOUND_INDEX", 1) ?: 1
         val isPreview = intent?.getBooleanExtra("IS_PREVIEW", false) ?: false
 
-        // في حالة المعاينة داخل التطبيق، نشغل الصوت مباشرة بدون إشعار
         if (isPreview) {
             playAudio(soundIndex, true, "")
             return START_NOT_STICKY
@@ -49,14 +48,12 @@ class AudioPlayerService : Service() {
             6 -> "أحب الكلام إلى الله"
             7 -> "لا إله إلا الله"
             8 -> "سيد الاستغفار"
-            else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "أذكر الله"
+            else -> prefs.getString("CUSTOM_NAME_$soundIndex", "ذكر مضاف") ?: "نفحـــات"
         }
 
-        // نبدأ الخدمة بإشعار مؤقت إلزامي لنظام أندرويد أثناء تشغيل الصوت
         val notification = buildNotification(dhikrName)
         startForeground(101, notification)
 
-        // لو في مكالمة أو عدم إزعاج، نتخطى الصوت ونترك الإشعار يختفي بعد 60 ثانية بواسطة النظام
         if (shouldSilenceAudio()) {
             finishAndLeaveTimedNotification(dhikrName)
             return START_NOT_STICKY
@@ -68,18 +65,17 @@ class AudioPlayerService : Service() {
 
     private fun buildNotification(dhikrName: String): Notification {
         return NotificationCompat.Builder(this, channelId)
-            .setContentTitle("أذكر الله")
+            .setContentTitle("نفحـــات")
             .setContentText(dhikrName)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(android.graphics.Color.parseColor("#115E3B"))
             .setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources, R.drawable.app_icon))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            // النظام نفسه سيحذف الإشعار بعد 60 ثانية بالضبط حتى لو الشاشة مغلقة
             .setTimeoutAfter(60000L)
             .build()
     }
 
-    // إيقاف الخدمة مع إبقاء الإشعار البصري ليختفي تلقائياً بعد دقيقة
     private fun finishAndLeaveTimedNotification(dhikrName: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_DETACH)
