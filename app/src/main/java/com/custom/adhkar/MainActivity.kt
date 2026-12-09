@@ -1,6 +1,5 @@
 package com.custom.adhkar
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,8 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.Gravity
@@ -103,6 +100,7 @@ class MainActivity : AppCompatActivity() {
             askNameForAudio(uri)
         }
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -262,8 +260,6 @@ class MainActivity : AppCompatActivity() {
         container.addView(fontBar)
 
         readableAdhkar.forEach { dhikr ->
-            var currentCount = 0
-
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(28, 24, 28, 24)
@@ -272,73 +268,25 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
             }
 
-            val headerRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, 12)
-            }
             val titleTv = TextView(this).apply {
                 text = dhikr.title
                 textSize = 17f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.parseColor(colorPrimary))
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                setPadding(0, 0, 0, 12)
             }
-            val resetBtn = TextView(this).apply {
-                text = "إعادة ↺"
-                textSize = 13f
-                setTextColor(Color.parseColor(colorTextMuted))
-                setPadding(16, 6, 16, 6)
-            }
-            headerRow.addView(titleTv)
-            headerRow.addView(resetBtn)
 
             val bodyTv = TextView(this).apply {
                 text = dhikr.text
                 textSize = readTextSize
                 setLineSpacing(10f, 1.25f)
                 setTextColor(Color.parseColor(colorTextDark))
-                setPadding(0, 4, 0, 20)
+                setPadding(0, 4, 0, 4)
             }
             readTextViews.add(bodyTv)
 
-            val counterBtn = Button(this).apply {
-                text = "اضغط للتسبيح  ( 0 / ${dhikr.targetCount} )"
-                textSize = 15f
-                isAllCaps = false
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                background = pillBg(colorPrimary, null)
-                setPadding(20, 16, 20, 16)
-                layoutParams = LinearLayout.LayoutParams(-1, -2)
-            }
-
-            val onCountAction = {
-                if (currentCount < dhikr.targetCount) {
-                    currentCount++
-                    vibrateShort()
-                    if (currentCount == dhikr.targetCount) {
-                        counterBtn.text = "✓ تم الإتمام (${dhikr.targetCount} / ${dhikr.targetCount})"
-                        counterBtn.background = pillBg("#2E7D32", null)
-                        card.background = cardBg(colorPrimaryLight, colorPrimary, 36f)
-                    } else {
-                        counterBtn.text = "اضغط للتسبيح  ( $currentCount / ${dhikr.targetCount} )"
-                    }
-                }
-            }
-
-            counterBtn.setOnClickListener { onCountAction() }
-            card.setOnClickListener { onCountAction() }
-            resetBtn.setOnClickListener {
-                currentCount = 0
-                counterBtn.text = "اضغط للتسبيح  ( 0 / ${dhikr.targetCount} )"
-                counterBtn.background = pillBg(colorPrimary, null)
-                card.background = cardBg(colorCard, colorCardBorder, 36f)
-            }
-
-            card.addView(headerRow)
+            card.addView(titleTv)
             card.addView(bodyTv)
-            card.addView(counterBtn)
             container.addView(card)
         }
     }
@@ -468,7 +416,6 @@ class MainActivity : AppCompatActivity() {
         dlg.window?.setLayout(width, -2)
         dlg.show()
     }
-
     private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -564,6 +511,7 @@ class MainActivity : AppCompatActivity() {
         }
         return card
     }
+
     private fun stopAudioPreview() {
         val stopIntent = Intent(this, AudioPlayerService::class.java).apply { action = "STOP_AUDIO" }
         startService(stopIntent)
@@ -578,7 +526,6 @@ class MainActivity : AppCompatActivity() {
     private fun promptAddCustomDhikr() {
         pickAudioLauncher.launch("audio/*")
     }
-
     private fun askNameForAudio(uri: Uri) {
         val defaultName = getFileNameFromUri(uri).substringBeforeLast(".")
         val input = EditText(this).apply {
@@ -699,22 +646,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun vibrateShort() {
-        val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            v.vibrate(35)
-        }
-    }
-
     @android.annotation.SuppressLint("BatteryLife")
     private fun askPermissions() {
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
-            if (!am.canScheduleExactAlarms()) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+            if (!am.canScheduleExactAlarms()) {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+            }
         }
         if (Build.VERSION.SDK_INT >= 23) {
             val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
