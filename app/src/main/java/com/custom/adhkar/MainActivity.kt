@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
+        readTextSize = prefs.getFloat("READ_TEXT_SIZE", 19f)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -204,7 +205,7 @@ class MainActivity : AppCompatActivity() {
             pages[0].addView(createDhikrCard(prefs, id, name, isCustom = false))
         }
 
-        buildReadableTab(pages[1])
+        buildReadableTab(pages[1], prefs)
         buildAboutTab(pages[2])
 
         pages.forEach { root.addView(it) }
@@ -213,7 +214,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         askPermissions()
     }
-    private fun buildReadableTab(container: LinearLayout) {
+    private fun buildReadableTab(container: LinearLayout, prefs: android.content.SharedPreferences) {
         val fontBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -228,28 +229,32 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         val btnZoomOut = Button(this).apply {
-            text = "أ -"
-            textSize = 15f
+            text = "ع"
+            textSize = 13f
+            setPadding(0, 0, 0, 0)
             setTextColor(Color.parseColor(colorPrimary))
             background = pillBg(colorBg, colorCardBorder)
-            layoutParams = LinearLayout.LayoutParams(110, 80).apply { marginEnd = 10 }
+            layoutParams = LinearLayout.LayoutParams(96, 80).apply { marginEnd = 10 }
             setOnClickListener {
                 if (readTextSize > 15f) {
                     readTextSize -= 2f
+                    prefs.edit().putFloat("READ_TEXT_SIZE", readTextSize).apply()
                     readTextViews.forEach { it.textSize = readTextSize }
                 }
             }
         }
         val btnZoomIn = Button(this).apply {
-            text = "أ +"
-            textSize = 16f
+            text = "ع"
+            textSize = 21f
+            setPadding(0, 0, 0, 0)
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = pillBg(colorPrimary, null)
-            layoutParams = LinearLayout.LayoutParams(110, 80)
+            layoutParams = LinearLayout.LayoutParams(96, 80)
             setOnClickListener {
                 if (readTextSize < 30f) {
                     readTextSize += 2f
+                    prefs.edit().putFloat("READ_TEXT_SIZE", readTextSize).apply()
                     readTextViews.forEach { it.textSize = readTextSize }
                 }
             }
