@@ -1,6 +1,10 @@
 package com.custom.adhkar
 
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +19,8 @@ import android.view.Window
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 
@@ -472,8 +478,16 @@ class MainActivity : AppCompatActivity() {
                 background = pillBg(colorDanger, null)
                 layoutParams = LinearLayout.LayoutParams(0, -2, 0.7f).apply { marginStart = 10 }
                 setOnClickListener {
-                    if (playingId == id) stopAudioPreview()
-                    deleteCustomDhikr(id)
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("تأكيد الحذف")
+                        .setMessage("هل أنت متأكد من حذف «$name»؟")
+                        .setPositiveButton("نعم، احذف") { _, _ ->
+                            if (playingId == id) stopAudioPreview()
+                            deleteCustomDhikr(id)
+                            Toast.makeText(this@MainActivity, "تم حذف الذكر", Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("إلغاء", null)
+                        .show()
                 }
             }
             row.addView(btnDel)
@@ -637,38 +651,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun pillBg(fillHex: String, strokeHex: String?) = GradientDrawable().apply {
         setColor(Color.parseColor(fillHex))
-        cornerRadius = 100f
-        if (strokeHex != null) {
-            setStroke(3, Color.parseColor(strokeHex))
-        }
+        cornerRadius = 50f
+        if (strokeHex != null) setStroke(2, Color.parseColor(strokeHex))
     }
 
-    private fun cardBg(fillHex: String, strokeHex: String?, radius: Float) = GradientDrawable().apply {
+    private fun cardBg(fillHex: String, strokeHex: String, radius: Float) = GradientDrawable().apply {
         setColor(Color.parseColor(fillHex))
         cornerRadius = radius
-        if (strokeHex != null) {
-            setStroke(3, Color.parseColor(strokeHex))
-        }
+        setStroke(2, Color.parseColor(strokeHex))
     }
 
-    @android.annotation.SuppressLint("BatteryLife")
     private fun askPermissions() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
-        }
-        if (Build.VERSION.SDK_INT >= 31) {
-            val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
-            if (!am.canScheduleExactAlarms()) {
-                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }
-        if (Build.VERSION.SDK_INT >= 23) {
-            val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!am.canScheduleExactAlarms()) {
+                try {
+                    startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
+                } catch (_: Exception) {
                 }
-                startActivity(intent)
             }
         }
     }
