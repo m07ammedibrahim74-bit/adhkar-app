@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.Window
 import android.widget.*
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -106,7 +107,6 @@ class MainActivity : AppCompatActivity() {
             askNameForAudio(uri)
         }
     }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -142,55 +142,137 @@ class MainActivity : AppCompatActivity() {
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor(colorTextMuted))
-            setPadding(0, 0, 0, 28)
+            setPadding(0, 0, 0, 32)
         }
         root.addView(title)
         root.addView(subtitle)
 
-        val tabBar = LinearLayout(this).apply {
+        val sectionHeaderBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 28 }
+            gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(colorPrimaryLight, colorPrimary, 36f)
+            setPadding(24, 16, 24, 16)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
+        }
+        val currentSectionTitle = TextView(this).apply {
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val btnHome = Button(this).apply {
+            text = "🏠 الرئيسية"
+            textSize = 14f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            setPadding(24, 10, 24, 10)
+        }
+        sectionHeaderBar.addView(currentSectionTitle)
+        sectionHeaderBar.addView(btnHome)
+        root.addView(sectionHeaderBar)
+
+        val dashboardGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
         }
 
-        val tabNames = listOf("الأذكار الصوتية", "أذكار مقروءة", "حول")
-        val tabs = mutableListOf<Button>()
-        val pages = List(3) {
+        val pages = List(4) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                visibility = if (it == 0) View.VISIBLE else View.GONE
+                visibility = View.GONE
             }
         }
 
-        tabNames.forEachIndexed { tIdx, tName ->
-            val tabBtn = Button(this).apply {
-                text = tName
-                textSize = 15f
-                isAllCaps = false
-                setTypeface(null, if (tIdx == 0) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(Color.parseColor(if (tIdx == 0) "#FFFFFF" else colorTextDark))
-                background = if (tIdx == 0) pillBg(colorPrimary, null) else pillBg(colorCard, colorCardBorder)
-                elevation = if (tIdx == 0) 4f else 0f
-                setPadding(12, 16, 12, 16)
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    marginEnd = if (tIdx < 2) 10 else 0
-                }
-                setOnClickListener {
-                    tabs.forEachIndexed { i, b ->
-                        val active = (i == tIdx)
-                        b.background = if (active) pillBg(colorPrimary, null) else pillBg(colorCard, colorCardBorder)
-                        b.setTextColor(Color.parseColor(if (active) "#FFFFFF" else colorTextDark))
-                        b.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-                        b.elevation = if (active) 4f else 0f
-                    }
-                    pages.forEachIndexed { i, p ->
-                        p.visibility = if (i == tIdx) View.VISIBLE else View.GONE
-                    }
+        fun showHomeDashboard() {
+            pages.forEach { it.visibility = View.GONE }
+            sectionHeaderBar.visibility = View.GONE
+            dashboardGrid.visibility = View.VISIBLE
+            scroll.scrollTo(0, 0)
+        }
+
+        fun openSection(index: Int, sectionName: String) {
+            dashboardGrid.visibility = View.GONE
+            pages.forEachIndexed { i, p -> p.visibility = if (i == index) View.VISIBLE else View.GONE }
+            currentSectionTitle.text = sectionName
+            sectionHeaderBar.visibility = View.VISIBLE
+            scroll.scrollTo(0, 0)
+        }
+
+        btnHome.setOnClickListener { showHomeDashboard() }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (dashboardGrid.visibility != View.VISIBLE) {
+                    showHomeDashboard()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
-            tabs.add(tabBtn)
-            tabBar.addView(tabBtn)
+        })
+
+        data class MenuBox(val icon: String, val name: String, val desc: String, val pageIdx: Int)
+        val menuItems = listOf(
+            MenuBox("🔊", "الأذكار الصوتية", "تنبيهات ومنبه تلقائي", 0),
+            MenuBox("📖", "أذكار مقروءة", "أذكار الصباح والمساء", 1),
+            MenuBox("🕌", "المصحف الشريف", "قراءة وورد يومي", 2),
+            MenuBox("🌿", "حول التطبيق", "صدقة جارية ومشاركة", 3)
+        )
+
+        for (rowIdx in 0..1) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = if (rowIdx == 0) 22 else 0
+                }
+            }
+            for (colIdx in 0..1) {
+                val item = menuItems[rowIdx * 2 + colIdx]
+                val boxCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = cardBg(colorCard, colorCardBorder, 44f)
+                    elevation = 4f
+                    setPadding(20, 44, 20, 44)
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = if (colIdx == 0) 22 else 0
+                    }
+                    setOnClickListener { openSection(item.pageIdx, item.name) }
+                }
+
+                val iconTv = TextView(this).apply {
+                    text = item.icon
+                    textSize = 36f
+                    gravity = Gravity.CENTER
+                    setPadding(0, 0, 0, 14)
+                }
+                val nameTv = TextView(this).apply {
+                    text = item.name
+                    textSize = 18f
+                    gravity = Gravity.CENTER
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor(colorPrimary))
+                    setPadding(0, 0, 0, 6)
+                }
+                val descTv = TextView(this).apply {
+                    text = item.desc
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor(colorTextMuted))
+                }
+
+                boxCard.addView(iconTv)
+                boxCard.addView(nameTv)
+                boxCard.addView(descTv)
+                rowLayout.addView(boxCard)
+            }
+            dashboardGrid.addView(rowLayout)
         }
-        root.addView(tabBar)
+
+        root.addView(dashboardGrid)
 
         val btnMyAdhkar = Button(this).apply {
             text = "+ أذكاري الخاصة (إضافة ذكر صوتي)"
@@ -212,7 +294,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         buildReadableTab(pages[1], prefs)
-        buildAboutTab(pages[2])
+        QuranHelper.buildQuranTab(this, pages[2], prefs)
+        buildAboutTab(pages[3])
 
         pages.forEach { root.addView(it) }
 
@@ -545,6 +628,7 @@ class MainActivity : AppCompatActivity() {
     private fun promptAddCustomDhikr() {
         pickAudioLauncher.launch("audio/*")
     }
+
     private fun askNameForAudio(uri: Uri) {
         val defaultName = getFileNameFromUri(uri).substringBeforeLast(".")
         val input = EditText(this).apply {
