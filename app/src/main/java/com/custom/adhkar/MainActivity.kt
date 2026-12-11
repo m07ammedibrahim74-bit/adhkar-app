@@ -1,6 +1,7 @@
 package com.custom.adhkar
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
@@ -8,12 +9,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.Window
 import android.widget.*
@@ -31,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private val colorCard = "#EFE8D5"
     private val colorCardBorder = "#D5CBB3"
     private val colorPrimary = "#115E3B"
+    private val colorPrimaryDark = "#093B24"
     private val colorPrimaryLight = "#E1EFE7"
     private val colorTextDark = "#1E2421"
     private val colorTextMuted = "#5A635E"
@@ -107,6 +111,7 @@ class MainActivity : AppCompatActivity() {
             askNameForAudio(uri)
         }
     }
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -126,23 +131,23 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 44, 36, 48)
+            setPadding(34, 40, 34, 44)
         }
 
         val title = TextView(this).apply {
             text = "نفحـــات"
-            textSize = 32f
+            textSize = 34f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(colorPrimary))
-            setPadding(0, 0, 0, 6)
+            setPadding(0, 0, 0, 4)
         }
         val subtitle = TextView(this).apply {
             text = "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor(colorTextMuted))
-            setPadding(0, 0, 0, 32)
+            setPadding(0, 0, 0, 24)
         }
         root.addView(title)
         root.addView(subtitle)
@@ -150,10 +155,10 @@ class MainActivity : AppCompatActivity() {
         val sectionHeaderBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colorPrimaryLight, colorPrimary, 36f)
-            setPadding(24, 16, 24, 16)
+            background = card3DBg("#E6F2EB", "#CBE0D4", "#8DB59E", 36f, 8)
+            setPadding(24, 16, 24, 22)
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 24 }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
         }
         val currentSectionTitle = TextView(this).apply {
             textSize = 18f
@@ -176,7 +181,6 @@ class MainActivity : AppCompatActivity() {
 
         val dashboardGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
         }
 
         val pages = List(4) {
@@ -186,7 +190,38 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val topWirdCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = card3DBg("#E5F2EA", "#CCE3D5", "#86B098", 38f, 10)
+            setPadding(26, 20, 26, 28)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
+        }
+        val topWirdText = TextView(this).apply {
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val topWirdBadge = TextView(this).apply {
+            text = "متابعة ◀"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            setPadding(20, 10, 20, 10)
+        }
+        topWirdCard.addView(topWirdText)
+        topWirdCard.addView(topWirdBadge)
+
+        fun refreshDashboardStats() {
+            val lastPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
+            topWirdText.text = "📖 ورد المصحف: وصلت إلى صفحة $lastPage / 604"
+        }
+        refreshDashboardStats()
+
         fun showHomeDashboard() {
+            refreshDashboardStats()
             pages.forEach { it.visibility = View.GONE }
             sectionHeaderBar.visibility = View.GONE
             dashboardGrid.visibility = View.VISIBLE
@@ -201,6 +236,9 @@ class MainActivity : AppCompatActivity() {
             scroll.scrollTo(0, 0)
         }
 
+        topWirdCard.setOnClickListener { openSection(2, "المصحف الشريف") }
+        dashboardGrid.addView(topWirdCard)
+
         btnHome.setOnClickListener { showHomeDashboard() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -213,12 +251,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-
         data class MenuBox(val icon: String, val name: String, val desc: String, val pageIdx: Int)
         val menuItems = listOf(
             MenuBox("🔊", "الأذكار الصوتية", "تنبيهات ومنبه تلقائي", 0),
-            MenuBox("📖", "أذكار مقروءة", "أذكار الصباح والمساء", 1),
-            MenuBox("🕌", "المصحف الشريف", "قراءة وورد يومي", 2),
+            MenuBox("📖", "أذكار مقروءة", "حصن المسلم اليومي", 1),
+            MenuBox("🕌", "المصحف الشريف", "٦٠٤ صفحة مع البحث", 2),
             MenuBox("🌿", "حول التطبيق", "صدقة جارية ومشاركة", 3)
         )
 
@@ -226,7 +263,7 @@ class MainActivity : AppCompatActivity() {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = if (rowIdx == 0) 22 else 0
+                    bottomMargin = if (rowIdx == 0) 20 else 22
                 }
             }
             for (colIdx in 0..1) {
@@ -234,20 +271,32 @@ class MainActivity : AppCompatActivity() {
                 val boxCard = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    background = cardBg(colorCard, colorCardBorder, 44f)
-                    elevation = 4f
-                    setPadding(20, 44, 20, 44)
+                    background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 46f, 14)
+                    elevation = 10f
+                    setPadding(18, 52, 18, 62)
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                        marginEnd = if (colIdx == 0) 22 else 0
+                        marginEnd = if (colIdx == 0) 20 else 0
+                    }
+                    setOnTouchListener { v, event ->
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                v.animate().translationY(8f).scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(100).start()
+                            }
+                        }
+                        false
                     }
                     setOnClickListener { openSection(item.pageIdx, item.name) }
                 }
 
-                val iconTv = TextView(this).apply {
+                val iconCircle = TextView(this).apply {
                     text = item.icon
                     textSize = 36f
                     gravity = Gravity.CENTER
-                    setPadding(0, 0, 0, 14)
+                    background = card3DBg("#FFFFFF", "#E8F3EC", "#9EC2AD", 60f, 6)
+                    layoutParams = LinearLayout.LayoutParams(124, 128).apply { bottomMargin = 16 }
                 }
                 val nameTv = TextView(this).apply {
                     text = item.name
@@ -264,13 +313,72 @@ class MainActivity : AppCompatActivity() {
                     setTextColor(Color.parseColor(colorTextMuted))
                 }
 
-                boxCard.addView(iconTv)
+                boxCard.addView(iconCircle)
                 boxCard.addView(nameTv)
                 boxCard.addView(descTv)
                 rowLayout.addView(boxCard)
             }
             dashboardGrid.addView(rowLayout)
         }
+
+        var tasbeehCount = prefs.getInt("QUICK_TASBEEH", 0)
+        val tasbeehCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 40f, 12)
+            elevation = 8f
+            setPadding(26, 24, 26, 34)
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        val tasbeehInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val tasbeehTitle = TextView(this).apply {
+            text = "📿 السبحة السريعة"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+        }
+        val tasbeehPhrase = TextView(this).apply {
+            text = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorTextDark))
+            setPadding(0, 4, 0, 0)
+        }
+        tasbeehInfo.addView(tasbeehTitle)
+        tasbeehInfo.addView(tasbeehPhrase)
+
+        val btnTasbeehCount = Button(this).apply {
+            text = "$tasbeehCount"
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = card3DBg(colorPrimary, colorPrimary, colorPrimaryDark, 50f, 10)
+            layoutParams = LinearLayout.LayoutParams(130, 110).apply { marginEnd = 12 }
+            setOnClickListener {
+                tasbeehCount++
+                prefs.edit().putInt("QUICK_TASBEEH", tasbeehCount).apply()
+                text = "$tasbeehCount"
+            }
+        }
+        val btnTasbeehReset = Button(this).apply {
+            text = "↺"
+            textSize = 18f
+            setTextColor(Color.parseColor(colorTextDark))
+            background = pillBg(colorBg, colorCardBorder)
+            layoutParams = LinearLayout.LayoutParams(84, 96)
+            setOnClickListener {
+                tasbeehCount = 0
+                prefs.edit().putInt("QUICK_TASBEEH", 0).apply()
+                btnTasbeehCount.text = "0"
+            }
+        }
+        tasbeehCard.addView(tasbeehInfo)
+        tasbeehCard.addView(btnTasbeehCount)
+        tasbeehCard.addView(btnTasbeehReset)
+        dashboardGrid.addView(tasbeehCard)
 
         root.addView(dashboardGrid)
 
@@ -303,6 +411,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         askPermissions()
     }
+
     private fun buildReadableTab(container: LinearLayout, prefs: android.content.SharedPreferences) {
         val fontBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -629,6 +738,7 @@ class MainActivity : AppCompatActivity() {
         pickAudioLauncher.launch("audio/*")
     }
 
+
     private fun askNameForAudio(uri: Uri) {
         val defaultName = getFileNameFromUri(uri).substringBeforeLast(".")
         val input = EditText(this).apply {
@@ -743,6 +853,23 @@ class MainActivity : AppCompatActivity() {
         setColor(Color.parseColor(fillHex))
         cornerRadius = radius
         setStroke(2, Color.parseColor(strokeHex))
+    }
+
+    private fun card3DBg(topHex: String, bottomHex: String, depthHex: String, radius: Float, depthPx: Int): LayerDrawable {
+        val baseLayer = GradientDrawable().apply {
+            setColor(Color.parseColor(depthHex))
+            cornerRadius = radius
+        }
+        val topLayer = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor(topHex), Color.parseColor(bottomHex))
+        ).apply {
+            cornerRadius = radius
+            setStroke(2, Color.parseColor("#FFFFFF"))
+        }
+        return LayerDrawable(arrayOf(baseLayer, topLayer)).apply {
+            setLayerInset(1, 0, 0, 0, depthPx)
+        }
     }
 
     private fun askPermissions() {
