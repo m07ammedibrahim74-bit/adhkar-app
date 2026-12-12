@@ -154,7 +154,12 @@ object QuranHelper {
         }
     }
     @SuppressLint("ClickableViewAccessibility")
-    fun buildQuranTab(context: Context, container: LinearLayout, prefs: android.content.SharedPreferences) {
+    fun buildQuranTab(
+        context: Context,
+        container: LinearLayout,
+        prefs: android.content.SharedPreferences,
+        onFullScreenChanged: (Boolean) -> Unit = {}
+    ) {
         initSound(context)
         loadQuranData(context)
 
@@ -163,9 +168,9 @@ object QuranHelper {
         val suras = cachedSuras ?: emptyList()
 
         val indexLayout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val readerLayout = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        val readerLayout = FrameLayout(context).apply {
             visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, (context.resources.displayMetrics.heightPixels * 0.94).toInt())
         }
 
         val bookmarkCard = LinearLayout(context).apply {
@@ -352,16 +357,36 @@ object QuranHelper {
         })
 
         renderIndexOrSearch("")
+
         var currentPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
         var soundEnabled = prefs.getBoolean("QURAN_FLIP_SOUND", true)
         var currentBitmap: Bitmap? = null
+        var overlayVisible = false
 
-        val topBar = LinearLayout(context).apply {
+        val pageImageView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.parseColor("#FFFDF7"))
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+
+        val missingImageTv = TextView(context).apply {
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor(colorTextMuted))
+            setPadding(24, 120, 24, 120)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+
+        val floatingTopBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colorCard, colorCardBorder, 32f)
-            setPadding(16, 14, 16, 14)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 }
+            background = cardBg("#E6EFE8D5", colorPrimary, 32f)
+            setPadding(18, 14, 18, 14)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+                setMargins(16, 20, 16, 0)
+            }
         }
 
         val btnBack = Button(context).apply {
@@ -374,6 +399,7 @@ object QuranHelper {
             setOnClickListener {
                 readerLayout.visibility = View.GONE
                 indexLayout.visibility = View.VISIBLE
+                onFullScreenChanged(false)
                 updateBookmarkBanner()
             }
         }
@@ -384,6 +410,18 @@ object QuranHelper {
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(colorPrimary))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+
+        val btnBookmark = Button(context).apply {
+            text = "🔖"
+            textSize = 16f
+            setPadding(0, 0, 0, 0)
+            background = pillBg(colorPrimary, null)
+            layoutParams = LinearLayout.LayoutParams(68, 68).apply { marginEnd = 8 }
+            setOnClickListener {
+                prefs.edit().putInt("QURAN_LAST_PAGE", currentPage).apply()
+                Toast.makeText(context, "تم حفظ علامة التوقف عند صفحة ${toArabicDigits(currentPage)}", Toast.LENGTH_SHORT).show()
+            }
         }
 
         val btnSound = Button(context).apply {
@@ -399,84 +437,26 @@ object QuranHelper {
             }
         }
 
-        topBar.addView(btnBack)
-        topBar.addView(pageInfoTv)
-        topBar.addView(btnSound)
-        readerLayout.addView(topBar)
+        floatingTopBar.addView(btnBack)
+        floatingTopBar.addView(pageInfoTv)
+        floatingTopBar.addView(btnBookmark)
+        floatingTopBar.addView(btnSound)
 
-        val pageFrame = FrameLayout(context).apply {
-            background = cardBg("#FFFDF7", "#C5B692", 24f)
-            setPadding(10, 10, 10, 10)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 }
-        }
-
-        val pageImageView = ImageView(context).apply {
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(-1, -2)
-        }
-
-        val missingImageTv = TextView(context).apply {
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor(colorTextMuted))
-            setPadding(24, 120, 24, 120)
-            visibility = View.GONE
-        }
-
-        pageFrame.addView(pageImageView)
-        pageFrame.addView(missingImageTv)
-        readerLayout.addView(pageFrame)
-
-        val navRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val btnPrevPage = Button(context).apply {
-            text = "→ السابقة"
-            textSize = 14f
-            isAllCaps = false
-            setTextColor(Color.parseColor(colorTextDark))
-            background = pillBg(colorCard, colorCardBorder)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 10 }
-        }
-
-        val btnBookmark = Button(context).apply {
-            text = "🔖 حفظ العلامة"
-            textSize = 14f
-            isAllCaps = false
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = pillBg(colorPrimary, null)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1.2f).apply { marginEnd = 10 }
-        }
-
-        val btnNextPage = Button(context).apply {
-            text = "التالية ←"
-            textSize = 14f
-            isAllCaps = false
-            setTextColor(Color.parseColor(colorTextDark))
-            background = pillBg(colorCard, colorCardBorder)
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-
-        navRow.addView(btnPrevPage)
-        navRow.addView(btnBookmark)
-        navRow.addView(btnNextPage)
-        readerLayout.addView(navRow)
+        readerLayout.addView(pageImageView)
+        readerLayout.addView(missingImageTv)
+        readerLayout.addView(floatingTopBar)
 
         fun animatePageTurn(isNext: Boolean, onMidFlip: () -> Unit) {
             playFlipSound(soundEnabled)
-            val slideOut = if (isNext) 90f else -90f
-            pageFrame.animate()
+            val slideOut = if (isNext) 110f else -110f
+            pageImageView.animate()
                 .translationX(slideOut)
                 .alpha(0.35f)
                 .setDuration(140)
                 .withEndAction {
                     onMidFlip()
-                    pageFrame.translationX = -slideOut
-                    pageFrame.animate()
+                    pageImageView.translationX = -slideOut
+                    pageImageView.animate()
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(170)
@@ -509,13 +489,9 @@ object QuranHelper {
                     missingImageTv.text = "لم يتم العثور على صورة الصفحة:\n$expectedPath"
                 }
 
-                btnPrevPage.isEnabled = currentPage > 1
-                btnPrevPage.alpha = if (currentPage > 1) 1f else 0.4f
-                btnNextPage.isEnabled = currentPage < 604
-                btnNextPage.alpha = if (currentPage < 604) 1f else 0.4f
-
                 indexLayout.visibility = View.GONE
                 readerLayout.visibility = View.VISIBLE
+                onFullScreenChanged(true)
             }
 
             if (withAnimation) {
@@ -525,22 +501,22 @@ object QuranHelper {
             }
         }
 
-        btnPrevPage.setOnClickListener { if (currentPage > 1) openPage(currentPage - 1, true) }
-        btnNextPage.setOnClickListener { if (currentPage < 604) openPage(currentPage + 1, true) }
-        btnBookmark.setOnClickListener {
-            prefs.edit().putInt("QURAN_LAST_PAGE", currentPage).apply()
-            Toast.makeText(context, "تم حفظ علامة التوقف عند صفحة ${toArabicDigits(currentPage)}", Toast.LENGTH_SHORT).show()
-        }
         btnResume.setOnClickListener {
             openPage(prefs.getInt("QURAN_LAST_PAGE", 1), false)
         }
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                overlayVisible = !overlayVisible
+                floatingTopBar.visibility = if (overlayVisible) View.VISIBLE else View.GONE
+                return true
+            }
+
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 if (e1 == null) return false
                 val diffX = e2.x - e1.x
                 val diffY = e2.y - e1.y
-                if (abs(diffX) > abs(diffY) && abs(diffX) > 90 && abs(velocityX) > 100) {
+                if (abs(diffX) > abs(diffY) && abs(diffX) > 70 && abs(velocityX) > 80) {
                     if (diffX > 0 && currentPage < 604) {
                         openPage(currentPage + 1, true)
                         return true
@@ -553,7 +529,7 @@ object QuranHelper {
             }
         })
 
-        pageFrame.setOnTouchListener { _, event ->
+        readerLayout.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
             true
         }
