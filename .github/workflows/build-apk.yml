@@ -32,7 +32,6 @@ jobs:
           done
           rm -rf /tmp/quran-png
           ls -1 app/src/main/assets/quran_pages | wc -l
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
