@@ -17,7 +17,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/assets/quran_pages
-          key: quran-madani-webp-604-v2
+          key: quran-madani-webp-604-v3
 
       - name: Download and Convert Quran Pages (First Time Only)
         if: steps.cache-quran.outputs.cache-hit != 'true'
@@ -31,7 +31,7 @@ jobs:
           git clone --depth 1 "$URL" /tmp/quran-png
           for i in $(seq -f "%03g" 1 604); do
             if [ -f "/tmp/quran-png/${i}.png" ]; then
-              cwebp -q 75 -resize 900 0 "/tmp/quran-png/${i}.png" -o "app/src/main/assets/quran_pages/page_${i}.webp" -quiet
+              cwebp -q 50 -m 6 -resize 680 0 "/tmp/quran-png/${i}.png" -o "app/src/main/assets/quran_pages/page_${i}.webp" -quiet
             fi
           done
           rm -rf /tmp/quran-png
