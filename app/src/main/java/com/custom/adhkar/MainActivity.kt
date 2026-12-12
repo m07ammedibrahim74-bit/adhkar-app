@@ -209,16 +209,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun setFullScreenMode(isFullScreen: Boolean) {
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
             if (isFullScreen) {
                 title.visibility = View.GONE
                 subtitle.visibility = View.GONE
                 sectionHeaderBar.visibility = View.GONE
                 root.setPadding(0, 0, 0, 0)
+                controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
                 title.visibility = View.VISIBLE
                 subtitle.visibility = View.VISIBLE
                 sectionHeaderBar.visibility = if (dashboardGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
                 root.setPadding(34, 48, 34, 44)
+                controller.show(WindowInsetsCompat.Type.navigationBars())
+                controller.hide(WindowInsetsCompat.Type.statusBars())
             }
         }
 
@@ -250,7 +254,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-
         data class MenuBox(val icon: String, val name: String, val pageIdx: Int)
         val menuItems = listOf(
             MenuBox("🔊", "الأذكار الصوتية", 0),
@@ -983,7 +986,7 @@ class MainActivity : AppCompatActivity() {
                 val name = input.text.toString().trim().ifEmpty { "ذكر مضاف" }
                 saveNewCustomDhikr(name, uri)
             }
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton("إلاء", null)
             .show()
     }
 
