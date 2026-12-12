@@ -17,16 +17,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/assets/quran_pages
-          key: quran-madani-webp-604-v1
+          key: quran-madani-webp-604-v2
 
       - name: Download and Convert Quran Pages (First Time Only)
         if: steps.cache-quran.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y webp
           mkdir -p app/src/main/assets/quran_pages
-          REPO_OWNER="GovarJabbar"
-          REPO_NAME="Quran-PNG"
-          git clone --depth 1 "https://github.com{REPO_OWNER}/${REPO_NAME}.git" /tmp/quran-png
+          HOST="github.com"
+          OWNER="GovarJabbar"
+          REPO="Quran-PNG"
+          URL="https://${HOST}/${OWNER}/${REPO}.git"
+          git clone --depth 1 "$URL" /tmp/quran-png
           for i in $(seq -f "%03g" 1 604); do
             if [ -f "/tmp/quran-png/${i}.png" ]; then
               cwebp -q 75 -resize 900 0 "/tmp/quran-png/${i}.png" -o "app/src/main/assets/quran_pages/page_${i}.webp" -quiet
