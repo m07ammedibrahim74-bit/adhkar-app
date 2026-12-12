@@ -986,7 +986,7 @@ class MainActivity : AppCompatActivity() {
                 val name = input.text.toString().trim().ifEmpty { "ذكر مضاف" }
                 saveNewCustomDhikr(name, uri)
             }
-            .setNegativeButton("إلاء", null)
+            .setNegativeButton("إلغاء", null)
             .show()
     }
 
