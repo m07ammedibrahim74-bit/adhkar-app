@@ -108,10 +108,21 @@ class MainActivity : AppCompatActivity() {
     private var playingBtn: Button? = null
     private var readTextSize = 19f
     private val readTextViews = mutableListOf<TextView>()
+    private var refreshPrayerStripCallback: (() -> Unit)? = null
 
     private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             askNameForAudio(uri)
+        }
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
+            if (PrayerTimesHelper.detectDeviceLocation(this, prefs)) {
+                refreshPrayerStripCallback?.invoke()
+                Toast.makeText(this, "تم تحديث مواقيت الصلاة حسب موقعك", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -149,23 +160,23 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(34, 48, 34, 44)
+            setPadding(28, 36, 28, 36)
         }
 
         val title = TextView(this).apply {
             text = "نفحـــات"
-            textSize = 34f
+            textSize = 30f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(colorPrimary))
-            setPadding(0, 0, 0, 4)
+            setPadding(0, 0, 0, 2)
         }
         val subtitle = TextView(this).apply {
             text = "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ"
-            textSize = 15f
+            textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor(colorTextMuted))
-            setPadding(0, 0, 0, 24)
+            setPadding(0, 0, 0, 16)
         }
         root.addView(title)
         root.addView(subtitle)
@@ -176,7 +187,7 @@ class MainActivity : AppCompatActivity() {
             background = card3DBg("#E6F2EB", "#CBE0D4", "#8DB59E", 36f, 8)
             setPadding(24, 16, 24, 22)
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 22 }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 20 }
         }
         val currentSectionTitle = TextView(this).apply {
             textSize = 18f
@@ -220,7 +231,7 @@ class MainActivity : AppCompatActivity() {
                 title.visibility = View.VISIBLE
                 subtitle.visibility = View.VISIBLE
                 sectionHeaderBar.visibility = if (dashboardGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                root.setPadding(34, 48, 34, 44)
+                root.setPadding(28, 36, 28, 36)
                 controller.show(WindowInsetsCompat.Type.navigationBars())
                 controller.hide(WindowInsetsCompat.Type.statusBars())
             }
@@ -231,6 +242,7 @@ class MainActivity : AppCompatActivity() {
             pages.forEach { it.visibility = View.GONE }
             sectionHeaderBar.visibility = View.GONE
             dashboardGrid.visibility = View.VISIBLE
+            refreshPrayerStripCallback?.invoke()
         }
 
         fun openSection(idx: Int, sectionName: String) {
@@ -254,186 +266,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        data class MenuBox(val icon: String, val name: String, val pageIdx: Int)
-        val menuItems = listOf(
-            MenuBox("🔊", "الأذكار الصوتية", 0),
-            MenuBox("📖", "أذكار مقروءة", 1),
-            MenuBox("🕌", "المصحف الشريف", 2),
-            MenuBox("🌿", "حول التطبيق", 3)
-        )
+        val screenHeight = resources.displayMetrics.heightPixels
 
-        for (rowIdx in 0..1) {
-            val rowLayout = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = if (rowIdx == 0) 20 else 22
-                }
-            }
-            for (colIdx in 0..1) {
-                val item = menuItems[rowIdx * 2 + colIdx]
-                val boxCard = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 46f, 14)
-                    elevation = 10f
-                    setPadding(18, 56, 18, 66)
-                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
-                        marginEnd = if (colIdx == 0) 20 else 0
-                    }
-                    setOnTouchListener { v, event ->
-                        when (event.action) {
-                            MotionEvent.ACTION_DOWN -> {
-                                v.animate().translationY(8f).scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
-                            }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(100).start()
-                            }
-                        }
-                        false
-                    }
-                    setOnClickListener { openSection(item.pageIdx, item.name) }
-                }
-
-                val iconCircle = TextView(this).apply {
-                    text = item.icon
-                    textSize = 38f
-                    gravity = Gravity.CENTER
-                    background = card3DBg("#FFFFFF", "#E8F3EC", "#9EC2AD", 62f, 6)
-                    layoutParams = LinearLayout.LayoutParams(128, 132).apply { bottomMargin = 18 }
-                }
-                val nameTv = TextView(this).apply {
-                    text = item.name
-                    textSize = 19f
-                    gravity = Gravity.CENTER
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor(colorPrimary))
-                }
-
-                boxCard.addView(iconCircle)
-                boxCard.addView(nameTv)
-                rowLayout.addView(boxCard)
-            }
-            dashboardGrid.addView(rowLayout)
-        }
-
-        val tasbeehPhrases = listOf(
-            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-            "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ",
-            "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-            "سُبْحَانَ اللَّهِ",
-            "الْحَمْدُ لِلَّهِ",
-            "لَا إِلَهَ إِلَّا اللَّهُ",
-            "اللَّهُ أَكْبَرُ",
-            "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"
-        )
-        var currentPhraseIdx = prefs.getInt("TASBEEH_PHRASE_IDX", 0).coerceIn(0, tasbeehPhrases.lastIndex)
-        var tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
-
-        val tasbeehCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 40f, 12)
-            elevation = 8f
-            setPadding(24, 22, 24, 30)
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
-        }
-
-        val tasbeehTopRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 }
-        }
-        val tasbeehTitle = TextView(this).apply {
-            text = "📿 السبحة السريعة"
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        val btnSwitchPhrase = Button(this).apply {
-            text = "تغيير الذكر ⇄"
-            textSize = 13f
-            isAllCaps = false
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            background = pillBg(colorPrimaryLight, colorPrimary)
-            setPadding(20, 6, 20, 6)
-            layoutParams = LinearLayout.LayoutParams(-2, 68)
-        }
-        tasbeehTopRow.addView(tasbeehTitle)
-        tasbeehTopRow.addView(btnSwitchPhrase)
-        tasbeehCard.addView(tasbeehTopRow)
-
-        val tasbeehBottomRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val tasbeehPhraseTv = TextView(this).apply {
-            text = tasbeehPhrases[currentPhraseIdx]
-            textSize = 17f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorTextDark))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 10 }
-        }
-
-        val btnTasbeehCount = Button(this).apply {
-            text = "$tasbeehCount"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 10)
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = card3DBg(colorPrimary, colorPrimary, colorPrimaryDark, 44f, 10)
-            layoutParams = LinearLayout.LayoutParams(155, 112).apply { marginEnd = 10 }
-            setOnClickListener {
-                tasbeehCount++
-                prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", tasbeehCount).apply()
-                text = "$tasbeehCount"
-            }
-        }
-
-        val btnTasbeehReset = Button(this).apply {
-            text = "🔄"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
-            background = pillBg("#FDECEC", "#E5A9A9")
-            layoutParams = LinearLayout.LayoutParams(96, 96)
-            setOnClickListener {
-                if (tasbeehCount > 0) {
-                    android.app.AlertDialog.Builder(this@MainActivity)
-                        .setTitle("تصفير العداد")
-                        .setMessage("هل تريد تصفير عداد «${tasbeehPhrases[currentPhraseIdx]}»؟")
-                        .setPositiveButton("نعم") { _, _ ->
-                            tasbeehCount = 0
-                            prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", 0).apply()
-                            btnTasbeehCount.text = "0"
-                        }
-                        .setNegativeButton("إلغاء", null)
-                        .show()
-                }
-            }
-        }
-
-        btnSwitchPhrase.setOnClickListener {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("اختر الذكر للتسبيح")
-                .setItems(tasbeehPhrases.toTypedArray()) { _, which ->
-                    currentPhraseIdx = which
-                    prefs.edit().putInt("TASBEEH_PHRASE_IDX", currentPhraseIdx).apply()
-                    tasbeehPhraseTv.text = tasbeehPhrases[currentPhraseIdx]
-                    tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
-                    btnTasbeehCount.text = "$tasbeehCount"
-                }
-                .show()
-        }
-
-        tasbeehBottomRow.addView(tasbeehPhraseTv)
-        tasbeehBottomRow.addView(btnTasbeehCount)
-        tasbeehBottomRow.addView(btnTasbeehReset)
-        tasbeehCard.addView(tasbeehBottomRow)
-
-        dashboardGrid.addView(tasbeehCard)
         val selectedAyas = listOf(
             Pair(2, 152),
             Pair(13, 28),
@@ -469,66 +303,81 @@ class MainActivity : AppCompatActivity() {
 
         val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
         var currentAyaIdx = dayOfYear % selectedAyas.size
+        var currentBgTheme = dayOfYear % 4
 
-        val ayaCard = LinearLayout(this).apply {
+        val ayaBannerCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = card3DBg("#E5F2EA", "#CCE3D5", "#86B098", 40f, 12)
-            elevation = 8f
-            setPadding(26, 22, 26, 30)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 }
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = PrayerTimesHelper.createIslamicArtDrawable(currentBgTheme, 44f)
+            elevation = 10f
+            setPadding(28, 24, 28, 26)
+            minimumHeight = (screenHeight * 0.36).toInt()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
         }
 
         val ayaHeaderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
         }
         val ayaHeaderTitle = TextView(this).apply {
             text = "✨ آية وتدبر"
             textSize = 15f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
+            setTextColor(Color.parseColor("#F5E6B8"))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         val btnNextAya = Button(this).apply {
-            text = "آية أخرى 🔄"
+            text = "تغيير 🔄"
             textSize = 12f
             isAllCaps = false
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            background = pillBg("#FFFFFF", colorPrimary)
+            setTextColor(Color.WHITE)
+            background = pillBg("#33FFFFFF", "#80F5E6B8")
             setPadding(18, 4, 18, 4)
-            layoutParams = LinearLayout.LayoutParams(-2, 62).apply { marginEnd = 8 }
+            layoutParams = LinearLayout.LayoutParams(-2, 60).apply { marginEnd = 8 }
         }
         val btnShareAya = Button(this).apply {
             text = "مشاركة 📤"
             textSize = 12f
             isAllCaps = false
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = pillBg(colorPrimary, null)
+            setTextColor(Color.parseColor("#0F4C33"))
+            background = pillBg("#F5E6B8", null)
             setPadding(18, 4, 18, 4)
-            layoutParams = LinearLayout.LayoutParams(-2, 62)
+            layoutParams = LinearLayout.LayoutParams(-2, 60)
         }
         ayaHeaderRow.addView(ayaHeaderTitle)
         ayaHeaderRow.addView(btnNextAya)
         ayaHeaderRow.addView(btnShareAya)
 
+        val ayaBodyContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+
         val ayaBodyTv = TextView(this).apply {
-            textSize = 18f
+            textSize = 21f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
-            setLineSpacing(10f, 1.3f)
-            setTextColor(Color.parseColor(colorTextDark))
-            setPadding(8, 8, 8, 12)
+            setLineSpacing(12f, 1.35f)
+            setTextColor(Color.WHITE)
+            setPadding(10, 10, 10, 14)
         }
 
         val ayaFooterTv = TextView(this).apply {
             textSize = 13f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
+            setTextColor(Color.parseColor("#F5E6B8"))
         }
+
+        ayaBodyContainer.addView(ayaBodyTv)
+        ayaBodyContainer.addView(ayaFooterTv)
+
+        ayaBannerCard.addView(ayaHeaderRow)
+        ayaBannerCard.addView(ayaBodyContainer)
 
         var currentAyaItem: QuranHelper.AyaItem? = null
 
@@ -538,13 +387,15 @@ class MainActivity : AppCompatActivity() {
             currentAyaItem = item
             if (item != null) {
                 ayaBodyTv.text = "« ${item.text} »"
-                ayaFooterTv.text = "سورة ${item.suraName} • آية ${item.ayaIndex}  (اضغط لفتح الصفحة في المصحف 📖)"
+                ayaFooterTv.text = "سورة ${item.suraName} • آية ${item.ayaIndex}  (اضغط للقراءة في المصحف 📖)"
             }
         }
         renderSelectedAya()
 
         btnNextAya.setOnClickListener {
             currentAyaIdx = (currentAyaIdx + 1) % selectedAyas.size
+            currentBgTheme = (currentBgTheme + 1) % 4
+            ayaBannerCard.background = PrayerTimesHelper.createIslamicArtDrawable(currentBgTheme, 44f)
             renderSelectedAya()
         }
 
@@ -563,13 +414,295 @@ class MainActivity : AppCompatActivity() {
             openSection(2, "المصحف الشريف")
             QuranHelper.jumpToPage(item.page)
         }
-        ayaBodyTv.setOnClickListener(openAyaInQuran)
-        ayaFooterTv.setOnClickListener(openAyaInQuran)
+        ayaBodyContainer.setOnClickListener(openAyaInQuran)
 
-        ayaCard.addView(ayaHeaderRow)
-        ayaCard.addView(ayaBodyTv)
-        ayaCard.addView(ayaFooterTv)
-        dashboardGrid.addView(ayaCard)
+        dashboardGrid.addView(ayaBannerCard)
+        if (!prefs.contains("PRAYER_LAT")) {
+            PrayerTimesHelper.detectDeviceLocation(this, prefs)
+        }
+
+        val prayerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 38f, 10)
+            elevation = 6f
+            setPadding(20, 16, 20, 22)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
+        }
+
+        val prayerTopRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+        }
+        val prayerCityTv = TextView(this).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val prayerNextBadge = TextView(this).apply {
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            setPadding(16, 4, 16, 4)
+        }
+        prayerTopRow.addView(prayerCityTv)
+        prayerTopRow.addView(prayerNextBadge)
+
+        val prayerTimesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        fun renderPrayerStrip() {
+            val data = PrayerTimesHelper.getTodayPrayers(prefs)
+            prayerCityTv.text = "🕌 ${data.cityName} ▾"
+            prayerNextBadge.text = "القادمة: ${data.nextPrayerName} (${data.remainingText})"
+
+            prayerTimesRow.removeAllViews()
+            data.prayers.forEachIndexed { index, p ->
+                val itemBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(4, 10, 4, 10)
+                    background = if (p.isNext) {
+                        cardBg(colorPrimary, "#F5E6B8", 22f)
+                    } else {
+                        cardBg("#FFFFFF", colorCardBorder, 22f)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        if (index < data.prayers.lastIndex) marginEnd = 6
+                    }
+                }
+                val pName = TextView(this).apply {
+                    text = p.name
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (p.isNext) Color.parseColor("#F5E6B8") else Color.parseColor(colorTextMuted))
+                }
+                val pTime = TextView(this).apply {
+                    text = p.timeFormatted
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (p.isNext) Color.WHITE else Color.parseColor(colorTextDark))
+                }
+                itemBox.addView(pName)
+                itemBox.addView(pTime)
+                prayerTimesRow.addView(itemBox)
+            }
+        }
+
+        refreshPrayerStripCallback = { renderPrayerStrip() }
+        renderPrayerStrip()
+
+        prayerCityTv.setOnClickListener {
+            val options = arrayOf("📍 تحديد موقعي تلقائياً (GPS)") +
+                PrayerTimesHelper.presetCities.map { it.name }.toTypedArray()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("اختر المدينة لمواقيت الصلاة")
+                .setItems(options) { _, which ->
+                    if (which == 0) {
+                        if (PrayerTimesHelper.detectDeviceLocation(this, prefs)) {
+                            renderPrayerStrip()
+                            Toast.makeText(this, "تم تحديث الموقع بنجاح", Toast.LENGTH_SHORT).show()
+                        } else {
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    } else {
+                        val city = PrayerTimesHelper.presetCities[which - 1]
+                        PrayerTimesHelper.saveCityPreset(prefs, city)
+                        renderPrayerStrip()
+                    }
+                }
+                .show()
+        }
+
+        prayerCard.addView(prayerTopRow)
+        prayerCard.addView(prayerTimesRow)
+        dashboardGrid.addView(prayerCard)
+        data class MenuBox(val icon: String, val name: String, val pageIdx: Int)
+        val menuItems = listOf(
+            MenuBox("🔊", "الأذكار الصوتية", 0),
+            MenuBox("📖", "أذكار مقروءة", 1),
+            MenuBox("🕌", "المصحف الشريف", 2),
+            MenuBox("🌿", "حول التطبيق", 3)
+        )
+
+        for (rowIdx in 0..1) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = if (rowIdx == 0) 16 else 18
+                }
+            }
+            for (colIdx in 0..1) {
+                val item = menuItems[rowIdx * 2 + colIdx]
+                val boxCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 40f, 12)
+                    elevation = 8f
+                    setPadding(14, 34, 14, 42)
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = if (colIdx == 0) 16 else 0
+                    }
+                    setOnTouchListener { v, event ->
+                        when (event.action) {
+                            MotionEvent.ACTION_DOWN -> {
+                                v.animate().translationY(6f).scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(100).start()
+                            }
+                        }
+                        false
+                    }
+                    setOnClickListener { openSection(item.pageIdx, item.name) }
+                }
+
+                val iconCircle = TextView(this).apply {
+                    text = item.icon
+                    textSize = 30f
+                    gravity = Gravity.CENTER
+                    background = card3DBg("#FFFFFF", "#E8F3EC", "#9EC2AD", 52f, 5)
+                    layoutParams = LinearLayout.LayoutParams(104, 108).apply { bottomMargin = 12 }
+                }
+                val nameTv = TextView(this).apply {
+                    text = item.name
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.parseColor(colorPrimary))
+                }
+
+                boxCard.addView(iconCircle)
+                boxCard.addView(nameTv)
+                rowLayout.addView(boxCard)
+            }
+            dashboardGrid.addView(rowLayout)
+        }
+
+        val tasbeehPhrases = listOf(
+            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+            "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ",
+            "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+            "سُبْحَانَ اللَّهِ",
+            "الْحَمْدُ لِلَّهِ",
+            "لَا إِلَهَ إِلَّا اللَّهُ",
+            "اللَّهُ أَكْبَرُ",
+            "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"
+        )
+        var currentPhraseIdx = prefs.getInt("TASBEEH_PHRASE_IDX", 0).coerceIn(0, tasbeehPhrases.lastIndex)
+        var tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
+
+        val tasbeehCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 38f, 10)
+            elevation = 8f
+            setPadding(22, 18, 22, 26)
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+
+        val tasbeehTopRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+        }
+        val tasbeehTitle = TextView(this).apply {
+            text = "📿 السبحة السريعة"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val btnSwitchPhrase = Button(this).apply {
+            text = "تغيير الذكر ⇄"
+            textSize = 13f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            background = pillBg(colorPrimaryLight, colorPrimary)
+            setPadding(18, 4, 18, 4)
+            layoutParams = LinearLayout.LayoutParams(-2, 64)
+        }
+        tasbeehTopRow.addView(tasbeehTitle)
+        tasbeehTopRow.addView(btnSwitchPhrase)
+        tasbeehCard.addView(tasbeehTopRow)
+
+        val tasbeehBottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val tasbeehPhraseTv = TextView(this).apply {
+            text = tasbeehPhrases[currentPhraseIdx]
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorTextDark))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 10 }
+        }
+
+        val btnTasbeehCount = Button(this).apply {
+            text = "$tasbeehCount"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 10)
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = card3DBg(colorPrimary, colorPrimary, colorPrimaryDark, 44f, 10)
+            layoutParams = LinearLayout.LayoutParams(150, 106).apply { marginEnd = 10 }
+            setOnClickListener {
+                tasbeehCount++
+                prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", tasbeehCount).apply()
+                text = "$tasbeehCount"
+            }
+        }
+
+        val btnTasbeehReset = Button(this).apply {
+            text = "🔄"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            background = pillBg("#FDECEC", "#E5A9A9")
+            layoutParams = LinearLayout.LayoutParams(92, 92)
+            setOnClickListener {
+                if (tasbeehCount > 0) {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("تصفير العداد")
+                        .setMessage("هل تريد تصفير عداد «${tasbeehPhrases[currentPhraseIdx]}»؟")
+                        .setPositiveButton("نعم") { _, _ ->
+                            tasbeehCount = 0
+                            prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", 0).apply()
+                            btnTasbeehCount.text = "0"
+                        }
+                        .setNegativeButton("إلغاء", null)
+                        .show()
+                }
+            }
+        }
+
+        btnSwitchPhrase.setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("اختر الذكر للتسبيح")
+                .setItems(tasbeehPhrases.toTypedArray()) { _, which ->
+                    currentPhraseIdx = which
+                    prefs.edit().putInt("TASBEEH_PHRASE_IDX", currentPhraseIdx).apply()
+                    tasbeehPhraseTv.text = tasbeehPhrases[currentPhraseIdx]
+                    tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
+                    btnTasbeehCount.text = "$tasbeehCount"
+                }
+                .show()
+        }
+
+        tasbeehBottomRow.addView(tasbeehPhraseTv)
+        tasbeehBottomRow.addView(btnTasbeehCount)
+        tasbeehBottomRow.addView(btnTasbeehReset)
+        tasbeehCard.addView(tasbeehBottomRow)
+
+        dashboardGrid.addView(tasbeehCard)
         root.addView(dashboardGrid)
         val btnMyAdhkar = Button(this).apply {
             text = "+ أذكاري الخاصة (إضافة ذكر صوتي)"
@@ -741,6 +874,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(colorPrimary))
             setPadding(0, 0, 0, 12)
         }
+
         val appDesc = TextView(this).apply {
             text = "رفيقك اليومي لذكر الله بالصوت والقراءة، صُمم ليكون خفيفاً، مجانياً بالكامل، وخالياً من أي إعلانات لتبقى في أجواء إيمانية هادئة.\n\nالإصدار: 2.1\nتصميم وتطوير: محمد الدسوقي"
             textSize = 17f
