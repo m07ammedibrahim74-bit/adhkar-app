@@ -250,6 +250,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+
         data class MenuBox(val icon: String, val name: String, val pageIdx: Int)
         val menuItems = listOf(
             MenuBox("🔊", "الأذكار الصوتية", 0),
@@ -430,6 +431,142 @@ class MainActivity : AppCompatActivity() {
         tasbeehCard.addView(tasbeehBottomRow)
 
         dashboardGrid.addView(tasbeehCard)
+        val selectedAyas = listOf(
+            Pair(2, 152),
+            Pair(13, 28),
+            Pair(94, 5),
+            Pair(39, 53),
+            Pair(2, 286),
+            Pair(65, 3),
+            Pair(40, 60),
+            Pair(3, 139),
+            Pair(29, 69),
+            Pair(16, 97),
+            Pair(33, 56),
+            Pair(2, 186),
+            Pair(14, 7),
+            Pair(25, 74),
+            Pair(21, 87),
+            Pair(12, 86),
+            Pair(20, 46),
+            Pair(8, 33),
+            Pair(55, 60),
+            Pair(3, 173),
+            Pair(48, 4),
+            Pair(11, 88),
+            Pair(28, 24),
+            Pair(7, 156),
+            Pair(18, 10),
+            Pair(66, 8),
+            Pair(42, 30),
+            Pair(50, 16),
+            Pair(31, 17),
+            Pair(93, 5)
+        )
+
+        val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+        var currentAyaIdx = dayOfYear % selectedAyas.size
+
+        val ayaCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = card3DBg("#E5F2EA", "#CCE3D5", "#86B098", 40f, 12)
+            elevation = 8f
+            setPadding(26, 22, 26, 30)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 }
+        }
+
+        val ayaHeaderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 }
+        }
+        val ayaHeaderTitle = TextView(this).apply {
+            text = "✨ آية وتدبر"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val btnNextAya = Button(this).apply {
+            text = "آية أخرى 🔄"
+            textSize = 12f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            background = pillBg("#FFFFFF", colorPrimary)
+            setPadding(18, 4, 18, 4)
+            layoutParams = LinearLayout.LayoutParams(-2, 62).apply { marginEnd = 8 }
+        }
+        val btnShareAya = Button(this).apply {
+            text = "مشاركة 📤"
+            textSize = 12f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg(colorPrimary, null)
+            setPadding(18, 4, 18, 4)
+            layoutParams = LinearLayout.LayoutParams(-2, 62)
+        }
+        ayaHeaderRow.addView(ayaHeaderTitle)
+        ayaHeaderRow.addView(btnNextAya)
+        ayaHeaderRow.addView(btnShareAya)
+
+        val ayaBodyTv = TextView(this).apply {
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setLineSpacing(10f, 1.3f)
+            setTextColor(Color.parseColor(colorTextDark))
+            setPadding(8, 8, 8, 12)
+        }
+
+        val ayaFooterTv = TextView(this).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+        }
+
+        var currentAyaItem: QuranHelper.AyaItem? = null
+
+        fun renderSelectedAya() {
+            val pair = selectedAyas[currentAyaIdx]
+            val item = QuranHelper.getAyaDetails(this, pair.first, pair.second)
+            currentAyaItem = item
+            if (item != null) {
+                ayaBodyTv.text = "« ${item.text} »"
+                ayaFooterTv.text = "سورة ${item.suraName} • آية ${item.ayaIndex}  (اضغط لفتح الصفحة في المصحف 📖)"
+            }
+        }
+        renderSelectedAya()
+
+        btnNextAya.setOnClickListener {
+            currentAyaIdx = (currentAyaIdx + 1) % selectedAyas.size
+            renderSelectedAya()
+        }
+
+        btnShareAya.setOnClickListener {
+            val item = currentAyaItem ?: return@setOnClickListener
+            val shareText = "﴿ ${item.text} ﴾\n[سورة ${item.suraName}: ${item.ayaIndex}]\n\nعبر تطبيق نفحات"
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, shareText)
+            }
+            startActivity(Intent.createChooser(intent, "مشاركة الآية عبر"))
+        }
+
+        val openAyaInQuran = View.OnClickListener {
+            val item = currentAyaItem ?: return@OnClickListener
+            openSection(2, "المصحف الشريف")
+            QuranHelper.jumpToPage(item.page)
+        }
+        ayaBodyTv.setOnClickListener(openAyaInQuran)
+        ayaFooterTv.setOnClickListener(openAyaInQuran)
+
+        ayaCard.addView(ayaHeaderRow)
+        ayaCard.addView(ayaBodyTv)
+        ayaCard.addView(ayaFooterTv)
+        dashboardGrid.addView(ayaCard)
         root.addView(dashboardGrid)
         val btnMyAdhkar = Button(this).apply {
             text = "+ أذكاري الخاصة (إضافة ذكر صوتي)"
@@ -601,7 +738,6 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(colorPrimary))
             setPadding(0, 0, 0, 12)
         }
-
         val appDesc = TextView(this).apply {
             text = "رفيقك اليومي لذكر الله بالصوت والقراءة، صُمم ليكون خفيفاً، مجانياً بالكامل، وخالياً من أي إعلانات لتبقى في أجواء إيمانية هادئة.\n\nالإصدار: 2.1\nتصميم وتطوير: محمد الدسوقي"
             textSize = 17f
