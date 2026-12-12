@@ -12,6 +12,27 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Cache Quran Pages (604 WebP)
+        id: cache-quran
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/quran_pages
+          key: quran-madani-webp-604-v1
+
+      - name: Download and Convert Quran Pages (First Time Only)
+        if: steps.cache-quran.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y webp
+          mkdir -p app/src/main/assets/quran_pages
+          git clone --depth 1 https://github.com /tmp/quran-png
+          for i in $(seq -f "%03g" 1 604); do
+            if [ -f "/tmp/quran-png/${i}.png" ]; then
+              cwebp -q 75 -resize 900 0 "/tmp/quran-png/${i}.png" -o "app/src/main/assets/quran_pages/page_${i}.webp" -quiet
+            fi
+          done
+          rm -rf /tmp/quran-png
+          ls -1 app/src/main/assets/quran_pages | wc -l
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -34,6 +55,7 @@ jobs:
               -keypass adhkar2026 \
               -dname "CN=Adhkar App, OU=Community, O=Adhkar, L=Cairo, S=Cairo, C=EG"
           fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew || true
 
@@ -48,4 +70,3 @@ jobs:
         with:
           name: Nafahat-v2.1
           path: app/build/outputs/apk/release/Nafahat-v2.1.apk
-
