@@ -67,14 +67,13 @@ object QuranHelper {
         }
     }
 
-        private fun playFlipSound(enabled: Boolean) {
+    private fun playFlipSound(enabled: Boolean) {
         if (!enabled || flipSoundId == 0) return
         try {
             soundPool?.play(flipSoundId, 0.25f, 0.25f, 1, 0, 1.0f)
         } catch (_: Exception) {
         }
     }
-
 
     private fun stripTashkeel(input: String): String {
         return input.replace(Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]"), "")
@@ -154,6 +153,22 @@ object QuranHelper {
             null
         }
     }
+
+    fun getAyaDetails(context: Context, suraIdx: Int, ayaIdx: Int): AyaItem? {
+        loadQuranData(context)
+        return cachedAllAyas?.firstOrNull { it.suraIndex == suraIdx && it.ayaIndex == ayaIdx }
+    }
+    var pendingJumpPage: Int? = null
+    private var openPageRef: ((Int, Boolean) -> Unit)? = null
+
+    fun jumpToPage(pageNum: Int) {
+        if (openPageRef != null) {
+            openPageRef?.invoke(pageNum, false)
+        } else {
+            pendingJumpPage = pageNum
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     fun buildQuranTab(
         context: Context,
@@ -358,7 +373,6 @@ object QuranHelper {
         })
 
         renderIndexOrSearch("")
-
         var currentPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
         var soundEnabled = prefs.getBoolean("QURAN_FLIP_SOUND", true)
         var currentBitmap: Bitmap? = null
@@ -533,6 +547,12 @@ object QuranHelper {
         readerLayout.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
             true
+        }
+
+        openPageRef = openPage
+        pendingJumpPage?.let { p ->
+            pendingJumpPage = null
+            openPage(p, false)
         }
 
         container.addView(indexLayout)
