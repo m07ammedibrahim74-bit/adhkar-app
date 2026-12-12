@@ -186,7 +186,8 @@ object QuranHelper {
         val indexLayout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val readerLayout = FrameLayout(context).apply {
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, (context.resources.displayMetrics.heightPixels * 0.94).toInt())
+            setBackgroundColor(Color.parseColor("#FFFDF7"))
+            layoutParams = LinearLayout.LayoutParams(-1, context.resources.displayMetrics.heightPixels)
         }
 
         val bookmarkCard = LinearLayout(context).apply {
@@ -379,7 +380,7 @@ object QuranHelper {
         var overlayVisible = false
 
         val pageImageView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.FIT_XY
             setBackgroundColor(Color.parseColor("#FFFDF7"))
             layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
