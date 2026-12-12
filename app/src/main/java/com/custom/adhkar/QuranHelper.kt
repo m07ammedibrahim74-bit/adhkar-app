@@ -67,13 +67,14 @@ object QuranHelper {
         }
     }
 
-    private fun playFlipSound(enabled: Boolean) {
+        private fun playFlipSound(enabled: Boolean) {
         if (!enabled || flipSoundId == 0) return
         try {
-            soundPool?.play(flipSoundId, 0.85f, 0.85f, 1, 0, 1.0f)
+            soundPool?.play(flipSoundId, 0.25f, 0.25f, 1, 0, 1.0f)
         } catch (_: Exception) {
         }
     }
+
 
     private fun stripTashkeel(input: String): String {
         return input.replace(Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]"), "")
