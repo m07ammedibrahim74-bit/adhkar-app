@@ -208,7 +208,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        fun setFullScreenMode(isFullScreen: Boolean) {
+            if (isFullScreen) {
+                title.visibility = View.GONE
+                subtitle.visibility = View.GONE
+                sectionHeaderBar.visibility = View.GONE
+                root.setPadding(0, 0, 0, 0)
+            } else {
+                title.visibility = View.VISIBLE
+                subtitle.visibility = View.VISIBLE
+                sectionHeaderBar.visibility = if (dashboardGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                root.setPadding(34, 48, 34, 44)
+            }
+        }
+
         fun showHomeDashboard() {
+            setFullScreenMode(false)
             pages.forEach { it.visibility = View.GONE }
             sectionHeaderBar.visibility = View.GONE
             dashboardGrid.visibility = View.VISIBLE
@@ -374,15 +389,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnTasbeehReset = Button(this).apply {
-            text = "تصفير"
-            textSize = 13f
-            isAllCaps = false
+            text = "🔄"
+            textSize = 20f
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorDanger))
             background = pillBg("#FDECEC", "#E5A9A9")
-            layoutParams = LinearLayout.LayoutParams(96, 92)
+            layoutParams = LinearLayout.LayoutParams(96, 96)
             setOnClickListener {
                 if (tasbeehCount > 0) {
                     android.app.AlertDialog.Builder(this@MainActivity)
@@ -439,7 +451,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         buildReadableTab(pages[1], prefs)
-        QuranHelper.buildQuranTab(this, pages[2], prefs)
+        QuranHelper.buildQuranTab(this, pages[2], prefs) { isFull ->
+            setFullScreenMode(isFull)
+        }
         buildAboutTab(pages[3])
 
         pages.forEach { root.addView(it) }
@@ -587,6 +601,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(colorPrimary))
             setPadding(0, 0, 0, 12)
         }
+
         val appDesc = TextView(this).apply {
             text = "رفيقك اليومي لذكر الله بالصوت والقراءة، صُمم ليكون خفيفاً، مجانياً بالكامل، وخالياً من أي إعلانات لتبقى في أجواء إيمانية هادئة.\n\nالإصدار: 2.1\nتصميم وتطوير: محمد الدسوقي"
             textSize = 17f
