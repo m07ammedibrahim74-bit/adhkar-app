@@ -24,7 +24,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y webp
           mkdir -p app/src/main/assets/quran_pages
-          git clone --depth 1 https://github.com /tmp/quran-png
+          REPO_OWNER="GovarJabbar"
+          REPO_NAME="Quran-PNG"
+          git clone --depth 1 "https://github.com{REPO_OWNER}/${REPO_NAME}.git" /tmp/quran-png
           for i in $(seq -f "%03g" 1 604); do
             if [ -f "/tmp/quran-png/${i}.png" ]; then
               cwebp -q 75 -resize 900 0 "/tmp/quran-png/${i}.png" -o "app/src/main/assets/quran_pages/page_${i}.webp" -quiet
