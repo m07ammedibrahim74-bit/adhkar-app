@@ -34,7 +34,6 @@ jobs:
               -keypass adhkar2026 \
               -dname "CN=Adhkar App, OU=Community, O=Adhkar, L=Cairo, S=Cairo, C=EG"
           fi
-
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew || true
 
@@ -47,5 +46,6 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Nafahat-v2.0
-          path: app/build/outputs/apk/release/Nafahat-v2.0.apk
+          name: Nafahat-v2.1
+          path: app/build/outputs/apk/release/Nafahat-v2.1.apk
+
