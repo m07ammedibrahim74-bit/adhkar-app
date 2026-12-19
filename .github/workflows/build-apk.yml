@@ -12,30 +12,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Cache Quran Pages (604 WebP)
-        id: cache-quran
-        uses: actions/cache@v4
-        with:
-          path: app/src/main/assets/quran_pages
-          key: quran-madani-webp-604-v4
-
-      - name: Download and Convert Quran Pages (First Time Only)
-        if: steps.cache-quran.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update && sudo apt-get install -y imagemagick webp
-          mkdir -p app/src/main/assets/quran_pages
-          HOST="github.com"
-          OWNER="GovarJabbar"
-          REPO="Quran-PNG"
-          URL="https://${HOST}/${OWNER}/${REPO}.git"
-          git clone --depth 1 "$URL" /tmp/quran-png
-          for i in $(seq -f "%03g" 1 604); do
-            if [ -f "/tmp/quran-png/${i}.png" ]; then
-              convert "/tmp/quran-png/${i}.png" -background "#FFFDF7" -alpha remove -alpha off -resize 540x -quality 55 "app/src/main/assets/quran_pages/page_${i}.webp"
-            fi
-          done
-          rm -rf /tmp/quran-png
-          du -sh app/src/main/assets/quran_pages
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
