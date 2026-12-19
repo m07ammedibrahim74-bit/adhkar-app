@@ -232,7 +232,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
         }
 
-        val pages = List(4) {
+        val pages = List(5) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 visibility = View.GONE
@@ -270,8 +270,12 @@ class MainActivity : AppCompatActivity() {
             pages.forEachIndexed { index, view ->
                 view.visibility = if (index == idx) View.VISIBLE else View.GONE
             }
-            currentSectionTitle.text = sectionName
-            sectionHeaderBar.visibility = View.VISIBLE
+            if (idx == 2) {
+                setFullScreenMode(true)
+            } else {
+                currentSectionTitle.text = sectionName
+                sectionHeaderBar.visibility = View.VISIBLE
+            }
         }
 
         btnHome.setOnClickListener { showHomeDashboard() }
@@ -524,15 +528,14 @@ class MainActivity : AppCompatActivity() {
             MenuBox("🔊", "الأذكار الصوتية", 0),
             MenuBox("📖", "أذكار مقروءة", 1),
             MenuBox("🕌", "المصحف الشريف", 2),
+            MenuBox("📿", "السبحة الإلكترونية", 4),
             MenuBox("🌿", "حول التطبيق", 3)
         )
 
         for (rowIdx in 0..1) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = if (rowIdx == 0) 16 else 18
-                }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 }
             }
             for (colIdx in 0..1) {
                 val item = menuItems[rowIdx * 2 + colIdx]
@@ -541,18 +544,14 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 40f, 12)
                     elevation = 8f
-                    setPadding(14, 34, 14, 42)
+                    setPadding(14, 30, 14, 38)
                     layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
                         marginEnd = if (colIdx == 0) 16 else 0
                     }
                     setOnTouchListener { v, event ->
                         when (event.action) {
-                            MotionEvent.ACTION_DOWN -> {
-                                v.animate().translationY(6f).scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
-                            }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(100).start()
-                            }
+                            MotionEvent.ACTION_DOWN -> v.animate().translationY(6f).scaleX(0.97f).scaleY(0.97f).setDuration(80).start()
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(100).start()
                         }
                         false
                     }
@@ -561,14 +560,14 @@ class MainActivity : AppCompatActivity() {
 
                 val iconCircle = TextView(this).apply {
                     text = item.icon
-                    textSize = 30f
+                    textSize = 28f
                     gravity = Gravity.CENTER
-                    background = card3DBg("#FFFFFF", "#E8F3EC", "#9EC2AD", 52f, 5)
-                    layoutParams = LinearLayout.LayoutParams(104, 108).apply { bottomMargin = 12 }
+                    background = card3DBg("#FFFFFF", "#E8F3EC", "#9EC2AD", 50f, 5)
+                    layoutParams = LinearLayout.LayoutParams(98, 102).apply { bottomMargin = 10 }
                 }
                 val nameTv = TextView(this).apply {
                     text = item.name
-                    textSize = 17f
+                    textSize = 16f
                     gravity = Gravity.CENTER
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.parseColor(colorPrimary))
@@ -580,124 +579,25 @@ class MainActivity : AppCompatActivity() {
             }
             dashboardGrid.addView(rowLayout)
         }
-        val tasbeehPhrases = listOf(
-            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-            "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ",
-            "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-            "سُبْحَانَ اللَّهِ",
-            "الْحَمْدُ لِلَّهِ",
-            "لَا إِلَهَ إِلَّا اللَّهُ",
-            "اللَّهُ أَكْبَرُ",
-            "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ"
-        )
-        var currentPhraseIdx = prefs.getInt("TASBEEH_PHRASE_IDX", 0).coerceIn(0, tasbeehPhrases.lastIndex)
-        var tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
 
-        val tasbeehCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 38f, 10)
-            elevation = 8f
-            setPadding(22, 18, 22, 26)
+        val aboutItem = menuItems[4]
+        val aboutCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = card3DBg("#F5EFE0", "#E6DCC3", "#B8AA88", 36f, 10)
+            elevation = 6f
+            setPadding(24, 20, 24, 26)
             layoutParams = LinearLayout.LayoutParams(-1, -2)
+            setOnClickListener { openSection(aboutItem.pageIdx, aboutItem.name) }
         }
-
-        val tasbeehTopRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-        }
-        val tasbeehTitle = TextView(this).apply {
-            text = "📿 السبحة السريعة"
-            textSize = 15f
+        val aboutTv = TextView(this).apply {
+            text = "${aboutItem.icon}  ${aboutItem.name}"
+            textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(colorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        val btnSwitchPhrase = Button(this).apply {
-            text = "تغيير الذكر ⇄"
-            textSize = 13f
-            isAllCaps = false
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            background = pillBg(colorPrimaryLight, colorPrimary)
-            setPadding(18, 4, 18, 4)
-            layoutParams = LinearLayout.LayoutParams(-2, 64)
-        }
-        tasbeehTopRow.addView(tasbeehTitle)
-        tasbeehTopRow.addView(btnSwitchPhrase)
-        tasbeehCard.addView(tasbeehTopRow)
-
-        val tasbeehBottomRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val tasbeehPhraseTv = TextView(this).apply {
-            text = tasbeehPhrases[currentPhraseIdx]
-            textSize = 17f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorTextDark))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 10 }
-        }
-
-        val btnTasbeehCount = Button(this).apply {
-            text = "$tasbeehCount"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 10)
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = card3DBg(colorPrimary, colorPrimary, colorPrimaryDark, 44f, 10)
-            layoutParams = LinearLayout.LayoutParams(150, 106).apply { marginEnd = 10 }
-            setOnClickListener {
-                tasbeehCount++
-                prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", tasbeehCount).apply()
-                text = "$tasbeehCount"
-            }
-        }
-
-        val btnTasbeehReset = Button(this).apply {
-            text = "🔄"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
-            background = pillBg("#FDECEC", "#E5A9A9")
-            layoutParams = LinearLayout.LayoutParams(92, 92)
-            setOnClickListener {
-                if (tasbeehCount > 0) {
-                    android.app.AlertDialog.Builder(this@MainActivity)
-                        .setTitle("تصفير العداد")
-                        .setMessage("هل تريد تصفير عداد «${tasbeehPhrases[currentPhraseIdx]}»؟")
-                        .setPositiveButton("نعم") { _, _ ->
-                            tasbeehCount = 0
-                            prefs.edit().putInt("QUICK_TASBEEH_$currentPhraseIdx", 0).apply()
-                            btnTasbeehCount.text = "0"
-                        }
-                        .setNegativeButton("إلغاء", null)
-                        .show()
-                }
-            }
-        }
-
-        btnSwitchPhrase.setOnClickListener {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("اختر الذكر للتسبيح")
-                .setItems(tasbeehPhrases.toTypedArray()) { _, which ->
-                    currentPhraseIdx = which
-                    prefs.edit().putInt("TASBEEH_PHRASE_IDX", currentPhraseIdx).apply()
-                    tasbeehPhraseTv.text = tasbeehPhrases[currentPhraseIdx]
-                    tasbeehCount = prefs.getInt("QUICK_TASBEEH_$currentPhraseIdx", 0)
-                    btnTasbeehCount.text = "$tasbeehCount"
-                }
-                .show()
-        }
-
-        tasbeehBottomRow.addView(tasbeehPhraseTv)
-        tasbeehBottomRow.addView(btnTasbeehCount)
-        tasbeehBottomRow.addView(btnTasbeehReset)
-        tasbeehCard.addView(tasbeehBottomRow)
-
-        dashboardGrid.addView(tasbeehCard)
+        aboutCard.addView(aboutTv)
+        dashboardGrid.addView(aboutCard)
         root.addView(dashboardGrid)
 
         val btnMyAdhkar = Button(this).apply {
@@ -724,6 +624,7 @@ class MainActivity : AppCompatActivity() {
             setFullScreenMode(isFull)
         }
         buildAboutTab(pages[3])
+        TasbeehHelper.buildTasbeehTab(this, pages[4], prefs)
 
         pages.forEach { root.addView(it) }
 
@@ -853,7 +754,6 @@ class MainActivity : AppCompatActivity() {
             container.addView(card)
         }
     }
-
     private fun buildAboutTab(container: LinearLayout) {
         val infoCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -869,7 +769,6 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(colorPrimary))
             setPadding(0, 0, 0, 12)
         }
-
         val appDesc = TextView(this).apply {
             text = "رفيقك اليومي لذكر الله بالصوت والقراءة، صُمم ليكون خفيفاً، مجانياً بالكامل، وخالياً من أي إعلانات لتبقى في أجواء إيمانية هادئة.\n\nالإصدار: 2.1\nتصميم وتطوير: محمد الدسوقي"
             textSize = 17f
@@ -922,6 +821,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(btnShare)
     }
+
     private fun showMyAdhkarDialog() {
         val dlg = android.app.Dialog(this)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -979,7 +879,6 @@ class MainActivity : AppCompatActivity() {
         dlg.window?.setLayout(width, -2)
         dlg.show()
     }
-
     private fun createDhikrCard(prefs: android.content.SharedPreferences, id: Int, name: String, isCustom: Boolean): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1082,6 +981,7 @@ class MainActivity : AppCompatActivity() {
         }
         return card
     }
+
     private fun stopAudioPreview() {
         val stopIntent = Intent(this, AudioPlayerService::class.java).apply { action = "STOP_AUDIO" }
         startService(stopIntent)
@@ -1165,7 +1065,6 @@ class MainActivity : AppCompatActivity() {
             .apply()
         refreshCustomList()
     }
-
     private fun refreshCustomList() {
         val container = customContainer ?: return
         container.removeAllViews()
