@@ -6,26 +6,33 @@ import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.Build
 import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
-import java.util.Locale
 import kotlin.math.abs
 
 object QuranHelper {
 
     private const val colorBg = "#F7F3E8"
+    private const val colorPaper = "#FFFDF6"
     private const val colorCard = "#EFE8D5"
     private const val colorCardBorder = "#D5CBB3"
     private const val colorPrimary = "#115E3B"
+    private const val colorGold = "#B8860B"
     private const val colorPrimaryLight = "#E1EFE7"
-    private const val colorTextDark = "#1E2421"
+    private const val colorTextDark = "#181C1A"
     private const val colorTextMuted = "#5A635E"
 
     data class AyaItem(
@@ -75,15 +82,15 @@ object QuranHelper {
         }
     }
 
-    private fun stripTashkeel(input: String): String {
-        return input.replace(Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]"), "")
-            .replace("أ", "ا")
-            .replace("إ", "ا")
-            .replace("آ", "ا")
-            .replace("ٱ", "ا")
+    private fun normalizeArabic(input: String): String {
+        return input
+            .replace(Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]"), "")
+            .replace(Regex("[أإآٱ]"), "ا")
             .replace("ى", "ي")
             .replace("ؤ", "ء")
             .replace("ئ", "ء")
+            .replace("ة", "ه")
+            .replace("لله", "الله")
     }
 
     private fun loadQuranData(context: Context) {
@@ -121,7 +128,7 @@ object QuranHelper {
                                 suraName = curSuraName,
                                 ayaIndex = ayaIdx,
                                 text = rawText,
-                                cleanText = stripTashkeel(rawText),
+                                cleanText = normalizeArabic(rawText),
                                 page = page
                             )
                             pagesMap.getOrPut(page) { mutableListOf() }.add(item)
@@ -143,21 +150,11 @@ object QuranHelper {
         cachedSuras = surasList
     }
 
-    private fun loadPageBitmap(context: Context, pageNum: Int): Bitmap? {
-        val fileName = String.format(Locale.US, "quran_pages/page_%03d.webp", pageNum)
-        return try {
-            context.assets.open(fileName).use { stream ->
-                BitmapFactory.decodeStream(stream)
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     fun getAyaDetails(context: Context, suraIdx: Int, ayaIdx: Int): AyaItem? {
         loadQuranData(context)
         return cachedAllAyas?.firstOrNull { it.suraIndex == suraIdx && it.ayaIndex == ayaIdx }
     }
+
     var pendingJumpPage: Int? = null
     private var openPageRef: ((Int, Boolean) -> Unit)? = null
 
@@ -169,7 +166,50 @@ object QuranHelper {
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
+    private fun buildMushafPageText(ayas: List<AyaItem>): SpannableStringBuilder {
+        val builder = SpannableStringBuilder()
+        val bismillah = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+
+        for ((idx, aya) in ayas.withIndex()) {
+            if (aya.ayaIndex == 1) {
+                if (idx > 0) builder.append("\n")
+                val headerStart = builder.length
+                builder.append("۞ سُورَةُ ${aya.suraName} ۞\n")
+                builder.setSpan(ForegroundColorSpan(Color.parseColor(colorPrimary)), headerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(RelativeSizeSpan(0.95f), headerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                if (aya.suraIndex != 1 && aya.suraIndex != 9) {
+                    val bisStart = builder.length
+                    builder.append("$bismillah\n")
+                    builder.setSpan(ForegroundColorSpan(Color.parseColor(colorGold)), bisStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    builder.setSpan(RelativeSizeSpan(0.90f), bisStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+
+            var cleanAyaText = aya.text
+            if (aya.ayaIndex == 1 && aya.suraIndex != 1 && aya.suraIndex != 9 && cleanAyaText.startsWith(bismillah)) {
+                cleanAyaText = cleanAyaText.removePrefix(bismillah).trim()
+            }
+
+            builder.append(cleanAyaText)
+            builder.append(" ")
+
+            val numStart = builder.length
+            builder.append("﴿${toArabicDigits(aya.ayaIndex)}﴾ ")
+            builder.setSpan(ForegroundColorSpan(Color.parseColor(colorPrimary)), numStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            builder.setSpan(RelativeSizeSpan(0.88f), numStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return builder
+    }
+
+    private fun mushafFrameBg(): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(colorPaper))
+            cornerRadius = 18f
+            setStroke(6, Color.parseColor(colorGold))
+        }
+    }
+    @SuppressLint("ClickableViewAccessibility", "WrongConstant")
     fun buildQuranTab(
         context: Context,
         container: LinearLayout,
@@ -183,10 +223,16 @@ object QuranHelper {
         val allAyas = cachedAllAyas ?: emptyList()
         val suras = cachedSuras ?: emptyList()
 
+        val quranTypeface = try {
+            Typeface.createFromAsset(context.assets, "fonts/uthmanic.ttf")
+        } catch (_: Exception) {
+            Typeface.create("serif", Typeface.NORMAL)
+        }
+
         val indexLayout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val readerLayout = FrameLayout(context).apply {
             visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#FFFDF7"))
+            setBackgroundColor(Color.parseColor(colorBg))
             layoutParams = LinearLayout.LayoutParams(-1, context.resources.displayMetrics.heightPixels)
         }
 
@@ -223,186 +269,155 @@ object QuranHelper {
         updateBookmarkBanner()
         indexLayout.addView(bookmarkCard)
 
-        val searchBox = EditText(context).apply {
-            hint = "ابحث بكلمة في الآيات، اسم سورة، أو رقم صفحة..."
-            textSize = 15f
-            setTextColor(Color.parseColor(colorTextDark))
-            setHintTextColor(Color.parseColor(colorTextMuted))
-            background = cardBg("#FFFFFF", colorCardBorder, 32f)
-            setPadding(26, 20, 26, 20)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
-        }
-        indexLayout.addView(searchBox)
-
-        val listContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        indexLayout.addView(listContainer)
+        val indexListContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        indexLayout.addView(indexListContainer)
 
         var openPage: (Int, Boolean) -> Unit = { _, _ -> }
 
-        fun renderIndexOrSearch(query: String) {
-            listContainer.removeAllViews()
-            val q = query.trim()
-
-            if (q.isEmpty()) {
-                for (sura in suras) {
-                    val card = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        background = cardBg(colorCard, colorCardBorder, 32f)
-                        setPadding(22, 18, 22, 18)
-                        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-                        setOnClickListener { openPage(sura.startPage, false) }
-                    }
-                    val numBadge = TextView(context).apply {
-                        text = toArabicDigits(sura.index)
-                        textSize = 14f
-                        gravity = Gravity.CENTER
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.WHITE)
-                        background = pillBg(colorPrimary, null)
-                        layoutParams = LinearLayout.LayoutParams(68, 68).apply { marginEnd = 16 }
-                    }
-                    val nameTv = TextView(context).apply {
-                        text = "سورة ${sura.name}"
-                        textSize = 18f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor(colorTextDark))
-                        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                    }
-                    val pageTv = TextView(context).apply {
-                        text = "ص ${toArabicDigits(sura.startPage)}"
-                        textSize = 14f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor(colorPrimary))
-                    }
-                    card.addView(numBadge)
-                    card.addView(nameTv)
-                    card.addView(pageTv)
-                    listContainer.addView(card)
-                }
-                return
+        for (sura in suras) {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = cardBg(colorCard, colorCardBorder, 32f)
+                setPadding(22, 18, 22, 18)
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+                setOnClickListener { openPage(sura.startPage, false) }
             }
-
-            val pageNum = q.toIntOrNull()
-            if (pageNum != null && pageNum in 1..604) {
-                val goCard = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = cardBg(colorPrimaryLight, colorPrimary, 32f)
-                    setPadding(26, 22, 26, 22)
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 }
-                    setOnClickListener { openPage(pageNum, false) }
-                }
-                val tv = TextView(context).apply {
-                    text = "📖 الانتقال مباشرة إلى صفحة ${toArabicDigits(pageNum)}"
-                    textSize = 17f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor(colorPrimary))
-                }
-                goCard.addView(tv)
-                listContainer.addView(goCard)
+            val numBadge = TextView(context).apply {
+                text = toArabicDigits(sura.index)
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                background = pillBg(colorPrimary, null)
+                layoutParams = LinearLayout.LayoutParams(68, 68).apply { marginEnd = 16 }
             }
-
-            val cleanQ = stripTashkeel(q)
-            val matchingSuras = suras.filter { stripTashkeel(it.name).contains(cleanQ) }
-            for (sura in matchingSuras) {
-                val card = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    background = cardBg(colorCard, colorPrimary, 32f)
-                    setPadding(22, 18, 22, 18)
-                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-                    setOnClickListener { openPage(sura.startPage, false) }
-                }
-                val tv = TextView(context).apply {
-                    text = "سورة ${sura.name} — صفحة ${toArabicDigits(sura.startPage)}"
-                    textSize = 17f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor(colorPrimary))
-                }
-                card.addView(tv)
-                listContainer.addView(card)
+            val nameTv = TextView(context).apply {
+                text = "سورة ${sura.name}"
+                textSize = 18f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(colorTextDark))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             }
-
-            if (cleanQ.length >= 2) {
-                val matchingAyas = allAyas.filter { it.cleanText.contains(cleanQ) }.take(40)
-                if (matchingAyas.isNotEmpty()) {
-                    val headerTv = TextView(context).apply {
-                        text = "نتائج البحث في الآيات (${toArabicDigits(matchingAyas.size)}):"
-                        textSize = 15f
-                        setTypeface(null, Typeface.BOLD)
-                        setTextColor(Color.parseColor(colorTextMuted))
-                        setPadding(8, 12, 8, 12)
-                    }
-                    listContainer.addView(headerTv)
-
-                    for (aya in matchingAyas) {
-                        val resCard = LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            background = cardBg(colorCard, colorCardBorder, 32f)
-                            setPadding(24, 18, 24, 18)
-                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-                            setOnClickListener { openPage(aya.page, false) }
-                        }
-                        val metaTv = TextView(context).apply {
-                            text = "سورة ${aya.suraName} • آية ${toArabicDigits(aya.ayaIndex)} • صفحة ${toArabicDigits(aya.page)}"
-                            textSize = 13f
-                            setTypeface(null, Typeface.BOLD)
-                            setTextColor(Color.parseColor(colorPrimary))
-                            setPadding(0, 0, 0, 8)
-                        }
-                        val ayaTv = TextView(context).apply {
-                            text = aya.text
-                            textSize = 17f
-                            setLineSpacing(6f, 1.2f)
-                            setTextColor(Color.parseColor(colorTextDark))
-                        }
-                        resCard.addView(metaTv)
-                        resCard.addView(ayaTv)
-                        listContainer.addView(resCard)
-                    }
-                }
+            val pageTv = TextView(context).apply {
+                text = "ص ${toArabicDigits(sura.startPage)}"
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(colorPrimary))
             }
+            card.addView(numBadge)
+            card.addView(nameTv)
+            card.addView(pageTv)
+            indexListContainer.addView(card)
         }
 
-        searchBox.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                renderIndexOrSearch(s?.toString() ?: "")
-            }
-            override fun afterTextChanged(s: Editable?) {}
-        })
-
-        renderIndexOrSearch("")
         var currentPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
         var soundEnabled = prefs.getBoolean("QURAN_FLIP_SOUND", true)
-        var currentBitmap: Bitmap? = null
-        var overlayVisible = false
+        var overlayVisible = true
 
-        val pageImageView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_XY
-            setBackgroundColor(Color.parseColor("#FFFDF7"))
-            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        val mushafPageFrame = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = mushafFrameBg()
+            setPadding(24, 18, 24, 18)
+            layoutParams = FrameLayout.LayoutParams(-1, -1).apply {
+                setMargins(16, 16, 16, 16)
+            }
         }
 
-        val missingImageTv = TextView(context).apply {
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor(colorTextMuted))
-            setPadding(24, 120, 24, 120)
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(-1, -1)
-        }
-
-        val floatingTopBar = LinearLayout(context).apply {
+        val pageHeaderRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = cardBg("#E6EFE8D5", colorPrimary, 32f)
-            setPadding(18, 14, 18, 14)
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-                setMargins(16, 20, 16, 0)
+            setPadding(12, 8, 12, 12)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F5EEDB"))
+                cornerRadius = 14f
+                setStroke(2, Color.parseColor(colorGold))
             }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+        }
+        val headerSuraTv = TextView(context).apply {
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val headerPageTv = TextView(context).apply {
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorGold))
+        }
+        pageHeaderRow.addView(headerSuraTv)
+        pageHeaderRow.addView(headerPageTv)
+
+        val textScrollView = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+
+        val mushafTextView = TextView(context).apply {
+            typeface = quranTypeface
+            textSize = 22f
+            setLineSpacing(14f, 1.35f)
+            setTextColor(Color.parseColor(colorTextDark))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(8, 8, 8, 80)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+            }
+        }
+        textScrollView.addView(mushafTextView)
+
+        mushafPageFrame.addView(pageHeaderRow)
+        mushafPageFrame.addView(textScrollView)
+        val searchResultsOverlay = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = cardBg("#FAFFFDF7", colorPrimary, 28f)
+            setPadding(20, 20, 20, 20)
+            layoutParams = FrameLayout.LayoutParams(-1, (context.resources.displayMetrics.heightPixels * 0.58).toInt(), Gravity.BOTTOM).apply {
+                setMargins(20, 0, 20, 145)
+            }
+        }
+
+        val searchResultsTitle = TextView(context).apply {
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            setPadding(4, 0, 4, 10)
+        }
+        val searchResultsScroll = ScrollView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val searchResultsList = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        searchResultsScroll.addView(searchResultsList)
+        searchResultsOverlay.addView(searchResultsTitle)
+        searchResultsOverlay.addView(searchResultsScroll)
+
+        val floatingBottomBar = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg("#F2EFE8D5", colorPrimary, 32f)
+            setPadding(16, 12, 16, 12)
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+                setMargins(16, 0, 16, 20)
+            }
+        }
+
+        val bottomSearchBox = EditText(context).apply {
+            hint = "🔍 ابحث عن آية، كلمة (مثل: الله)، أو رقم صفحة..."
+            textSize = 14f
+            isSingleLine = true
+            setTextColor(Color.parseColor(colorTextDark))
+            setHintTextColor(Color.parseColor(colorTextMuted))
+            background = cardBg("#FFFFFF", colorCardBorder, 24f)
+            setPadding(20, 12, 20, 12)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 }
+        }
+
+        val controlsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
 
         val btnBack = Button(context).apply {
@@ -411,8 +426,10 @@ object QuranHelper {
             isAllCaps = false
             setTextColor(Color.parseColor(colorTextDark))
             background = pillBg(colorBg, colorCardBorder)
-            setPadding(16, 8, 16, 8)
+            setPadding(16, 6, 16, 6)
             setOnClickListener {
+                searchResultsOverlay.visibility = View.GONE
+                bottomSearchBox.setText("")
                 readerLayout.visibility = View.GONE
                 indexLayout.visibility = View.VISIBLE
                 onFullScreenChanged(false)
@@ -420,8 +437,8 @@ object QuranHelper {
             }
         }
 
-        val pageInfoTv = TextView(context).apply {
-            textSize = 15f
+        val bottomPageInfoTv = TextView(context).apply {
+            textSize = 14f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor(colorPrimary))
@@ -430,10 +447,10 @@ object QuranHelper {
 
         val btnBookmark = Button(context).apply {
             text = "🔖"
-            textSize = 16f
+            textSize = 15f
             setPadding(0, 0, 0, 0)
             background = pillBg(colorPrimary, null)
-            layoutParams = LinearLayout.LayoutParams(68, 68).apply { marginEnd = 8 }
+            layoutParams = LinearLayout.LayoutParams(64, 64).apply { marginEnd = 8 }
             setOnClickListener {
                 prefs.edit().putInt("QURAN_LAST_PAGE", currentPage).apply()
                 Toast.makeText(context, "تم حفظ علامة التوقف عند صفحة ${toArabicDigits(currentPage)}", Toast.LENGTH_SHORT).show()
@@ -442,10 +459,10 @@ object QuranHelper {
 
         val btnSound = Button(context).apply {
             text = if (soundEnabled) "🔊" else "🔇"
-            textSize = 15f
+            textSize = 14f
             setPadding(0, 0, 0, 0)
             background = pillBg(colorBg, colorCardBorder)
-            layoutParams = LinearLayout.LayoutParams(68, 68)
+            layoutParams = LinearLayout.LayoutParams(64, 64)
             setOnClickListener {
                 soundEnabled = !soundEnabled
                 prefs.edit().putBoolean("QURAN_FLIP_SOUND", soundEnabled).apply()
@@ -453,26 +470,101 @@ object QuranHelper {
             }
         }
 
-        floatingTopBar.addView(btnBack)
-        floatingTopBar.addView(pageInfoTv)
-        floatingTopBar.addView(btnBookmark)
-        floatingTopBar.addView(btnSound)
+        controlsRow.addView(btnBack)
+        controlsRow.addView(bottomPageInfoTv)
+        controlsRow.addView(btnBookmark)
+        controlsRow.addView(btnSound)
 
-        readerLayout.addView(pageImageView)
-        readerLayout.addView(missingImageTv)
-        readerLayout.addView(floatingTopBar)
+        floatingBottomBar.addView(bottomSearchBox)
+        floatingBottomBar.addView(controlsRow)
+        bottomSearchBox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val q = s?.toString()?.trim() ?: ""
+                searchResultsList.removeAllViews()
+
+                if (q.isEmpty()) {
+                    searchResultsOverlay.visibility = View.GONE
+                    return
+                }
+
+                val pageNum = q.toIntOrNull()
+                if (pageNum != null && pageNum in 1..604) {
+                    searchResultsTitle.text = "انتقال سريع:"
+                    val goBtn = TextView(context).apply {
+                        text = "📖 الذهاب إلى صفحة ${toArabicDigits(pageNum)}"
+                        textSize = 16f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(Color.WHITE)
+                        background = pillBg(colorPrimary, null)
+                        setPadding(24, 16, 24, 16)
+                        setOnClickListener {
+                            bottomSearchBox.setText("")
+                            searchResultsOverlay.visibility = View.GONE
+                            openPage(pageNum, false)
+                        }
+                    }
+                    searchResultsList.addView(goBtn)
+                    searchResultsOverlay.visibility = View.VISIBLE
+                    return
+                }
+
+                val cleanQ = normalizeArabic(q)
+                if (cleanQ.length >= 2) {
+                    val matches = allAyas.filter { it.cleanText.contains(cleanQ) }
+                    searchResultsTitle.text = "تم العثور على (${toArabicDigits(matches.size)}) نتيجة:"
+                    searchResultsOverlay.visibility = View.VISIBLE
+
+                    val displayList = matches.take(150)
+                    for (aya in displayList) {
+                        val itemCard = LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            background = cardBg(colorCard, colorCardBorder, 20f)
+                            setPadding(18, 12, 18, 12)
+                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 }
+                            setOnClickListener {
+                                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                                imm?.hideSoftInputFromWindow(bottomSearchBox.windowToken, 0)
+                                bottomSearchBox.setText("")
+                                searchResultsOverlay.visibility = View.GONE
+                                openPage(aya.page, false)
+                            }
+                        }
+                        val meta = TextView(context).apply {
+                            text = "سورة ${aya.suraName} • آية ${toArabicDigits(aya.ayaIndex)} • صفحة ${toArabicDigits(aya.page)}"
+                            textSize = 12f
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(Color.parseColor(colorPrimary))
+                        }
+                        val body = TextView(context).apply {
+                            text = aya.text
+                            textSize = 15f
+                            setTextColor(Color.parseColor(colorTextDark))
+                        }
+                        itemCard.addView(meta)
+                        itemCard.addView(body)
+                        searchResultsList.addView(itemCard)
+                    }
+                }
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        readerLayout.addView(mushafPageFrame)
+        readerLayout.addView(searchResultsOverlay)
+        readerLayout.addView(floatingBottomBar)
 
         fun animatePageTurn(isNext: Boolean, onMidFlip: () -> Unit) {
             playFlipSound(soundEnabled)
             val slideOut = if (isNext) 110f else -110f
-            pageImageView.animate()
+            mushafPageFrame.animate()
                 .translationX(slideOut)
                 .alpha(0.35f)
                 .setDuration(140)
                 .withEndAction {
                     onMidFlip()
-                    pageImageView.translationX = -slideOut
-                    pageImageView.animate()
+                    mushafPageFrame.translationX = -slideOut
+                    mushafPageFrame.animate()
                         .translationX(0f)
                         .alpha(1f)
                         .setDuration(170)
@@ -489,21 +581,12 @@ object QuranHelper {
 
                 val ayas = pagesMap[currentPage] ?: emptyList()
                 val firstSuraName = ayas.firstOrNull()?.suraName ?: ""
-                pageInfoTv.text = "سورة $firstSuraName  |  ${toArabicDigits(currentPage)} / ٦٠٤"
+                headerSuraTv.text = "سورة $firstSuraName"
+                headerPageTv.text = "صفحة ${toArabicDigits(currentPage)}"
+                bottomPageInfoTv.text = "${toArabicDigits(currentPage)} / ٦٠٤"
 
-                val newBmp = loadPageBitmap(context, currentPage)
-                if (newBmp != null) {
-                    pageImageView.setImageBitmap(newBmp)
-                    currentBitmap?.recycle()
-                    currentBitmap = newBmp
-                    pageImageView.visibility = View.VISIBLE
-                    missingImageTv.visibility = View.GONE
-                } else {
-                    pageImageView.visibility = View.GONE
-                    missingImageTv.visibility = View.VISIBLE
-                    val expectedPath = String.format(Locale.US, "assets/quran_pages/page_%03d.webp", currentPage)
-                    missingImageTv.text = "لم يتم العثور على صورة الصفحة:\n$expectedPath"
-                }
+                mushafTextView.text = buildMushafPageText(ayas)
+                textScrollView.scrollTo(0, 0)
 
                 indexLayout.visibility = View.GONE
                 readerLayout.visibility = View.VISIBLE
@@ -523,8 +606,12 @@ object QuranHelper {
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (searchResultsOverlay.visibility == View.VISIBLE) {
+                    searchResultsOverlay.visibility = View.GONE
+                    return true
+                }
                 overlayVisible = !overlayVisible
-                floatingTopBar.visibility = if (overlayVisible) View.VISIBLE else View.GONE
+                floatingBottomBar.visibility = if (overlayVisible) View.VISIBLE else View.GONE
                 return true
             }
 
@@ -545,9 +632,9 @@ object QuranHelper {
             }
         })
 
-        readerLayout.setOnTouchListener { _, event ->
+        textScrollView.setOnTouchListener { _, event ->
             gestureDetector.onTouchEvent(event)
-            true
+            false
         }
 
         openPageRef = openPage
