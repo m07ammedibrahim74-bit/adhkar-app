@@ -25,15 +25,8 @@ import kotlin.math.abs
 
 object QuranHelper {
 
-    private const val colorBg = "#F7F3E8"
-    private const val colorPaper = "#FFFDF6"
-    private const val colorCard = "#EFE8D5"
-    private const val colorCardBorder = "#D5CBB3"
     private const val colorPrimary = "#115E3B"
     private const val colorGold = "#B8860B"
-    private const val colorPrimaryLight = "#E1EFE7"
-    private const val colorTextDark = "#181C1A"
-    private const val colorTextMuted = "#5A635E"
 
     data class AyaItem(
         val suraIndex: Int,
@@ -58,6 +51,20 @@ object QuranHelper {
     private var soundPool: SoundPool? = null
     private var flipSoundId: Int = 0
 
+    // أرقام بداية الأجزاء الـ 30 في مصحف المدينة (604 صفحة)
+    private val juzStartPages = intArrayOf(
+        1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+        201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+        402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+    )
+
+    private fun getJuzForPage(page: Int): Int {
+        for (i in juzStartPages.indices.reversed()) {
+            if (page >= juzStartPages[i]) return i + 1
+        }
+        return 1
+    }
+
     private fun initSound(context: Context) {
         if (soundPool != null) return
         try {
@@ -74,8 +81,8 @@ object QuranHelper {
         }
     }
 
-    private fun playFlipSound(enabled: Boolean) {
-        if (!enabled || flipSoundId == 0) return
+    private fun playFlipSound() {
+        if (flipSoundId == 0) return
         try {
             soundPool?.play(flipSoundId, 0.25f, 0.25f, 1, 0, 1.0f)
         } catch (_: Exception) {
@@ -165,23 +172,24 @@ object QuranHelper {
             pendingJumpPage = pageNum
         }
     }
-
-    private fun buildMushafPageText(ayas: List<AyaItem>): SpannableStringBuilder {
+    private fun buildMushafPageText(ayas: List<AyaItem>, isNightMode: Boolean): SpannableStringBuilder {
         val builder = SpannableStringBuilder()
         val bismillah = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+        val headerColor = Color.parseColor(if (isNightMode) "#6EE7B7" else colorPrimary)
+        val goldColor = Color.parseColor(if (isNightMode) "#FCD34D" else colorGold)
 
         for ((idx, aya) in ayas.withIndex()) {
             if (aya.ayaIndex == 1) {
                 if (idx > 0) builder.append("\n")
                 val headerStart = builder.length
                 builder.append("۞ سُورَةُ ${aya.suraName} ۞\n")
-                builder.setSpan(ForegroundColorSpan(Color.parseColor(colorPrimary)), headerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(ForegroundColorSpan(headerColor), headerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 builder.setSpan(RelativeSizeSpan(0.95f), headerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
                 if (aya.suraIndex != 1 && aya.suraIndex != 9) {
                     val bisStart = builder.length
                     builder.append("$bismillah\n")
-                    builder.setSpan(ForegroundColorSpan(Color.parseColor(colorGold)), bisStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    builder.setSpan(ForegroundColorSpan(goldColor), bisStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     builder.setSpan(RelativeSizeSpan(0.90f), bisStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
             }
@@ -196,19 +204,12 @@ object QuranHelper {
 
             val numStart = builder.length
             builder.append("﴿${toArabicDigits(aya.ayaIndex)}﴾ ")
-            builder.setSpan(ForegroundColorSpan(Color.parseColor(colorPrimary)), numStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            builder.setSpan(ForegroundColorSpan(headerColor), numStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             builder.setSpan(RelativeSizeSpan(0.88f), numStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return builder
     }
 
-    private fun mushafFrameBg(): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(Color.parseColor(colorPaper))
-            cornerRadius = 18f
-            setStroke(6, Color.parseColor(colorGold))
-        }
-    }
     @SuppressLint("ClickableViewAccessibility", "WrongConstant")
     fun buildQuranTab(
         context: Context,
@@ -229,125 +230,22 @@ object QuranHelper {
             Typeface.create("serif", Typeface.NORMAL)
         }
 
-        val indexLayout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var currentPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
+        var isNightMode = prefs.getBoolean("QURAN_NIGHT_MODE", false)
+        var overlayVisible = false
+
         val readerLayout = FrameLayout(context).apply {
-            visibility = View.GONE
-            setBackgroundColor(Color.parseColor(colorBg))
             layoutParams = LinearLayout.LayoutParams(-1, context.resources.displayMetrics.heightPixels)
         }
 
-        val bookmarkCard = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(colorPrimaryLight, colorPrimary, 36f)
-            setPadding(24, 20, 24, 20)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 18 }
-        }
-        val bookmarkText = TextView(context).apply {
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        val btnResume = Button(context).apply {
-            text = "متابعة الورد ◀"
-            textSize = 14f
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = pillBg(colorPrimary, null)
-            setPadding(20, 10, 20, 10)
-        }
-        bookmarkCard.addView(bookmarkText)
-        bookmarkCard.addView(btnResume)
-
-        fun updateBookmarkBanner() {
-            val savedPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
-            val firstAya = pagesMap[savedPage]?.firstOrNull()
-            val suraLabel = if (firstAya != null) "سورة ${firstAya.suraName}" else ""
-            bookmarkText.text = "علامة التوقف: صفحة ${toArabicDigits(savedPage)} ($suraLabel)"
-        }
-        updateBookmarkBanner()
-        indexLayout.addView(bookmarkCard)
-
-        val indexListContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        indexLayout.addView(indexListContainer)
-
-        var openPage: (Int, Boolean) -> Unit = { _, _ -> }
-
-        for (sura in suras) {
-            val card = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = cardBg(colorCard, colorCardBorder, 32f)
-                setPadding(22, 18, 22, 18)
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-                setOnClickListener { openPage(sura.startPage, false) }
-            }
-            val numBadge = TextView(context).apply {
-                text = toArabicDigits(sura.index)
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.WHITE)
-                background = pillBg(colorPrimary, null)
-                layoutParams = LinearLayout.LayoutParams(68, 68).apply { marginEnd = 16 }
-            }
-            val nameTv = TextView(context).apply {
-                text = "سورة ${sura.name}"
-                textSize = 18f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor(colorTextDark))
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            }
-            val pageTv = TextView(context).apply {
-                text = "ص ${toArabicDigits(sura.startPage)}"
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(Color.parseColor(colorPrimary))
-            }
-            card.addView(numBadge)
-            card.addView(nameTv)
-            card.addView(pageTv)
-            indexListContainer.addView(card)
-        }
-
-        var currentPage = prefs.getInt("QURAN_LAST_PAGE", 1).coerceIn(1, 604)
-        var soundEnabled = prefs.getBoolean("QURAN_FLIP_SOUND", true)
-        var overlayVisible = true
-
+        // إطار صفحة المصحف
         val mushafPageFrame = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = mushafFrameBg()
-            setPadding(24, 18, 24, 18)
+            setPadding(24, 18, 24, 12)
             layoutParams = FrameLayout.LayoutParams(-1, -1).apply {
-                setMargins(16, 16, 16, 16)
+                setMargins(14, 14, 14, 14)
             }
         }
-
-        val pageHeaderRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(12, 8, 12, 12)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F5EEDB"))
-                cornerRadius = 14f
-                setStroke(2, Color.parseColor(colorGold))
-            }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-        }
-        val headerSuraTv = TextView(context).apply {
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        val headerPageTv = TextView(context).apply {
-            textSize = 15f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorGold))
-        }
-        pageHeaderRow.addView(headerSuraTv)
-        pageHeaderRow.addView(headerPageTv)
 
         val textScrollView = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
@@ -358,175 +256,281 @@ object QuranHelper {
             typeface = quranTypeface
             textSize = 22f
             setLineSpacing(14f, 1.35f)
-            setTextColor(Color.parseColor(colorTextDark))
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(8, 8, 8, 80)
+            setPadding(8, 12, 8, 24)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
             }
         }
         textScrollView.addView(mushafTextView)
 
-        mushafPageFrame.addView(pageHeaderRow)
-        mushafPageFrame.addView(textScrollView)
-        val searchResultsOverlay = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            background = cardBg("#FAFFFDF7", colorPrimary, 28f)
-            setPadding(20, 20, 20, 20)
-            layoutParams = FrameLayout.LayoutParams(-1, (context.resources.displayMetrics.heightPixels * 0.58).toInt(), Gravity.BOTTOM).apply {
-                setMargins(20, 0, 20, 145)
-            }
-        }
-
-        val searchResultsTitle = TextView(context).apply {
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            setPadding(4, 0, 4, 10)
-        }
-        val searchResultsScroll = ScrollView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
-        }
-        val searchResultsList = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        searchResultsScroll.addView(searchResultsList)
-        searchResultsOverlay.addView(searchResultsTitle)
-        searchResultsOverlay.addView(searchResultsScroll)
-
-        val floatingBottomBar = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = cardBg("#F2EFE8D5", colorPrimary, 32f)
-            setPadding(16, 12, 16, 12)
-            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-                setMargins(16, 0, 16, 20)
-            }
-        }
-
-        val bottomSearchBox = EditText(context).apply {
-            hint = "🔍 ابحث عن آية، كلمة (مثل: الله)، أو رقم صفحة..."
-            textSize = 14f
-            isSingleLine = true
-            setTextColor(Color.parseColor(colorTextDark))
-            setHintTextColor(Color.parseColor(colorTextMuted))
-            background = cardBg("#FFFFFF", colorCardBorder, 24f)
-            setPadding(20, 12, 20, 12)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 }
-        }
-
-        val controlsRow = LinearLayout(context).apply {
+        // الشريط السفلي الدائم: الجزء • الصفحة • السورة الحالية
+        val bottomInfoStrip = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(16, 10, 16, 10)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 }
         }
-
-        val btnBack = Button(context).apply {
-            text = "→ الفهرس"
-            textSize = 13f
-            isAllCaps = false
-            setTextColor(Color.parseColor(colorTextDark))
-            background = pillBg(colorBg, colorCardBorder)
-            setPadding(16, 6, 16, 6)
-            setOnClickListener {
-                searchResultsOverlay.visibility = View.GONE
-                bottomSearchBox.setText("")
-                readerLayout.visibility = View.GONE
-                indexLayout.visibility = View.VISIBLE
-                onFullScreenChanged(false)
-                updateBookmarkBanner()
-            }
-        }
-
-        val bottomPageInfoTv = TextView(context).apply {
+        val bottomStatusTv = TextView(context).apply {
             textSize = 14f
             gravity = Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor(colorPrimary))
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
+        bottomInfoStrip.addView(bottomStatusTv)
 
-        val btnBookmark = Button(context).apply {
-            text = "🔖"
-            textSize = 15f
-            setPadding(0, 0, 0, 0)
-            background = pillBg(colorPrimary, null)
-            layoutParams = LinearLayout.LayoutParams(64, 64).apply { marginEnd = 8 }
-            setOnClickListener {
-                prefs.edit().putInt("QURAN_LAST_PAGE", currentPage).apply()
-                Toast.makeText(context, "تم حفظ علامة التوقف عند صفحة ${toArabicDigits(currentPage)}", Toast.LENGTH_SHORT).show()
+        mushafPageFrame.addView(textScrollView)
+        mushafPageFrame.addView(bottomInfoStrip)
+        // الشريط العلوي العائم (يظهر عند اللمس في أي مكان بالصفحة)
+        val floatingTopBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = cardBg("#F2115E3B", "#B8860B", 32f)
+            setPadding(20, 14, 20, 14)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+                setMargins(20, 28, 20, 0)
             }
         }
 
-        val btnSound = Button(context).apply {
-            text = if (soundEnabled) "🔊" else "🔇"
+        val btnMainMenu = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(12, 8, 16, 8)
+            background = pillBg("#26FFFFFF", "#66F5E6B8")
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 12 }
+        }
+        val menuIconTv = TextView(context).apply {
+            text = "☰  القائمة الرئيسية"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        }
+        btnMainMenu.addView(menuIconTv)
+
+        val btnSearchIcon = Button(context).apply {
+            text = "🔍 بحث"
             textSize = 14f
-            setPadding(0, 0, 0, 0)
-            background = pillBg(colorBg, colorCardBorder)
-            layoutParams = LinearLayout.LayoutParams(64, 64)
-            setOnClickListener {
-                soundEnabled = !soundEnabled
-                prefs.edit().putBoolean("QURAN_FLIP_SOUND", soundEnabled).apply()
-                text = if (soundEnabled) "🔊" else "🔇"
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#115E3B"))
+            background = pillBg("#F5E6B8", null)
+            setPadding(22, 8, 22, 8)
+            layoutParams = LinearLayout.LayoutParams(-2, 72)
+        }
+
+        floatingTopBar.addView(btnMainMenu)
+        floatingTopBar.addView(btnSearchIcon)
+
+        // لوحة البحث المنبثقة (تظهر عند الضغط على 🔍)
+        val searchOverlay = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = cardBg("#FAFFFDF7", colorPrimary, 32f)
+            setPadding(22, 22, 22, 22)
+            layoutParams = FrameLayout.LayoutParams(-1, (context.resources.displayMetrics.heightPixels * 0.68).toInt(), Gravity.TOP).apply {
+                setMargins(20, 120, 20, 0)
             }
         }
 
-        controlsRow.addView(btnBack)
-        controlsRow.addView(bottomPageInfoTv)
-        controlsRow.addView(btnBookmark)
-        controlsRow.addView(btnSound)
+        val searchHeaderRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+        }
+        val searchInput = EditText(context).apply {
+            hint = "اكتب كلمة للبحث (مثل: الله) أو رقم صفحة..."
+            textSize = 15f
+            isSingleLine = true
+            setTextColor(Color.parseColor("#181C1A"))
+            setHintTextColor(Color.parseColor("#5A635E"))
+            background = cardBg("#FFFFFF", "#D5CBB3", 24f)
+            setPadding(20, 14, 20, 14)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = 8 }
+        }
+        val btnCloseSearch = Button(context).apply {
+            text = "✕"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            background = pillBg("#B71C1C", null)
+            layoutParams = LinearLayout.LayoutParams(72, 72)
+        }
+        searchHeaderRow.addView(searchInput)
+        searchHeaderRow.addView(btnCloseSearch)
 
-        floatingBottomBar.addView(bottomSearchBox)
-        floatingBottomBar.addView(controlsRow)
-        bottomSearchBox.addTextChangedListener(object : TextWatcher {
+        val searchCountTv = TextView(context).apply {
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor(colorPrimary))
+            setPadding(6, 0, 6, 8)
+        }
+        val searchScroll = ScrollView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val searchList = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        searchScroll.addView(searchList)
+        searchOverlay.addView(searchHeaderRow)
+        searchOverlay.addView(searchCountTv)
+        searchOverlay.addView(searchScroll)
+        var openPage: (Int, Boolean) -> Unit = { _, _ -> }
+
+        fun applyThemeColors() {
+            val bgHex = if (isNightMode) "#121614" else "#F7F3E8"
+            val paperHex = if (isNightMode) "#1A201D" else "#FFFDF6"
+            val textHex = if (isNightMode) "#E5ECE8" else "#181C1A"
+            val stripBgHex = if (isNightMode) "#242D29" else "#F5EEDB"
+            val stripTextHex = if (isNightMode) "#FCD34D" else colorPrimary
+
+            readerLayout.setBackgroundColor(Color.parseColor(bgHex))
+            mushafPageFrame.background = GradientDrawable().apply {
+                setColor(Color.parseColor(paperHex))
+                cornerRadius = 18f
+                setStroke(6, Color.parseColor(colorGold))
+            }
+            mushafTextView.setTextColor(Color.parseColor(textHex))
+            bottomInfoStrip.background = GradientDrawable().apply {
+                setColor(Color.parseColor(stripBgHex))
+                cornerRadius = 14f
+                setStroke(2, Color.parseColor(colorGold))
+            }
+            bottomStatusTv.setTextColor(Color.parseColor(stripTextHex))
+        }
+
+        fun showSurasDialog() {
+            val names = suras.map { "${toArabicDigits(it.index)}. سورة ${it.name}  (ص ${toArabicDigits(it.startPage)})" }.toTypedArray()
+            android.app.AlertDialog.Builder(context)
+                .setTitle("📖 فهرس السور")
+                .setItems(names) { _, which -> openPage(suras[which].startPage, false) }
+                .show()
+        }
+
+        fun showJuzDialog() {
+            val juzNames = (1..30).map { j ->
+                val p = juzStartPages[j - 1]
+                "الجزء ${toArabicDigits(j)}  —  صفحة ${toArabicDigits(p)}"
+            }.toTypedArray()
+            android.app.AlertDialog.Builder(context)
+                .setTitle("📑 الأجزاء الثلاثون")
+                .setItems(juzNames) { _, which -> openPage(juzStartPages[which], false) }
+                .show()
+        }
+
+        fun showGoToPageDialog() {
+            val input = EditText(context).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                hint = "أدخل رقم الصفحة (١ - ٦٠٤)"
+                gravity = Gravity.CENTER
+                textSize = 18f
+                setPadding(24, 24, 24, 24)
+            }
+            android.app.AlertDialog.Builder(context)
+                .setTitle("🔢 الانتقال إلى صفحة")
+                .setView(input)
+                .setPositiveButton("انتقال") { _, _ ->
+                    val p = input.text.toString().toIntOrNull()
+                    if (p != null && p in 1..604) {
+                        openPage(p, false)
+                    } else {
+                        Toast.makeText(context, "يرجى إدخال رقم بين 1 و 604", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+        }
+
+        btnMainMenu.setOnClickListener {
+            val nightLabel = if (isNightMode) "☀️ الوضع النهاري" else "🌙 الوضع الليلي"
+            val savedBookmark = prefs.getInt("QURAN_BOOKMARK_PAGE", 1)
+            val menuOptions = arrayOf(
+                "📖 الفهرس (السور)",
+                "📑 الأجزاء",
+                "🔢 الصفحات (انتقال برقم الصفحة)",
+                "🔖 حفظ علامة (على صفحة ${toArabicDigits(currentPage)})",
+                "📌 انتقال إلى العلامة (صفحة ${toArabicDigits(savedBookmark)})",
+                nightLabel
+            )
+            android.app.AlertDialog.Builder(context)
+                .setTitle("☰ القائمة الرئيسية للمصحف")
+                .setItems(menuOptions) { _, which ->
+                    when (which) {
+                        0 -> showSurasDialog()
+                        1 -> showJuzDialog()
+                        2 -> showGoToPageDialog()
+                        3 -> {
+                            prefs.edit().putInt("QURAN_BOOKMARK_PAGE", currentPage).apply()
+                            Toast.makeText(context, "تم حفظ العلامة عند صفحة ${toArabicDigits(currentPage)}", Toast.LENGTH_SHORT).show()
+                        }
+                        4 -> {
+                            val target = prefs.getInt("QURAN_BOOKMARK_PAGE", 1).coerceIn(1, 604)
+                            openPage(target, false)
+                        }
+                        5 -> {
+                            isNightMode = !isNightMode
+                            prefs.edit().putBoolean("QURAN_NIGHT_MODE", isNightMode).apply()
+                            applyThemeColors()
+                            val ayas = pagesMap[currentPage] ?: emptyList()
+                            mushafTextView.text = buildMushafPageText(ayas, isNightMode)
+                        }
+                    }
+                }
+                .show()
+        }
+        btnSearchIcon.setOnClickListener {
+            searchOverlay.visibility = View.VISIBLE
+            searchInput.requestFocus()
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+        }
+
+        btnCloseSearch.setOnClickListener {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(searchInput.windowToken, 0)
+            searchInput.setText("")
+            searchOverlay.visibility = View.GONE
+        }
+
+        searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 val q = s?.toString()?.trim() ?: ""
-                searchResultsList.removeAllViews()
-
+                searchList.removeAllViews()
                 if (q.isEmpty()) {
-                    searchResultsOverlay.visibility = View.GONE
+                    searchCountTv.text = ""
                     return
                 }
 
-                val pageNum = q.toIntOrNull()
-                if (pageNum != null && pageNum in 1..604) {
-                    searchResultsTitle.text = "انتقال سريع:"
-                    val goBtn = TextView(context).apply {
-                        text = "📖 الذهاب إلى صفحة ${toArabicDigits(pageNum)}"
+                val pNum = q.toIntOrNull()
+                if (pNum != null && pNum in 1..604) {
+                    searchCountTv.text = "انتقال سريع:"
+                    val goTv = TextView(context).apply {
+                        text = "📖 الذهاب إلى صفحة ${toArabicDigits(pNum)}"
                         textSize = 16f
                         setTypeface(null, Typeface.BOLD)
                         setTextColor(Color.WHITE)
                         background = pillBg(colorPrimary, null)
                         setPadding(24, 16, 24, 16)
                         setOnClickListener {
-                            bottomSearchBox.setText("")
-                            searchResultsOverlay.visibility = View.GONE
-                            openPage(pageNum, false)
+                            btnCloseSearch.performClick()
+                            openPage(pNum, false)
                         }
                     }
-                    searchResultsList.addView(goBtn)
-                    searchResultsOverlay.visibility = View.VISIBLE
+                    searchList.addView(goTv)
                     return
                 }
 
                 val cleanQ = normalizeArabic(q)
                 if (cleanQ.length >= 2) {
                     val matches = allAyas.filter { it.cleanText.contains(cleanQ) }
-                    searchResultsTitle.text = "تم العثور على (${toArabicDigits(matches.size)}) نتيجة:"
-                    searchResultsOverlay.visibility = View.VISIBLE
-
-                    val displayList = matches.take(150)
-                    for (aya in displayList) {
-                        val itemCard = LinearLayout(context).apply {
+                    searchCountTv.text = "عدد النتائج: (${toArabicDigits(matches.size)})"
+                    for (aya in matches.take(150)) {
+                        val card = LinearLayout(context).apply {
                             orientation = LinearLayout.VERTICAL
-                            background = cardBg(colorCard, colorCardBorder, 20f)
+                            background = cardBg("#EFE8D5", "#D5CBB3", 20f)
                             setPadding(18, 12, 18, 12)
                             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 }
                             setOnClickListener {
-                                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-                                imm?.hideSoftInputFromWindow(bottomSearchBox.windowToken, 0)
-                                bottomSearchBox.setText("")
-                                searchResultsOverlay.visibility = View.GONE
+                                btnCloseSearch.performClick()
                                 openPage(aya.page, false)
                             }
                         }
@@ -539,11 +543,11 @@ object QuranHelper {
                         val body = TextView(context).apply {
                             text = aya.text
                             textSize = 15f
-                            setTextColor(Color.parseColor(colorTextDark))
+                            setTextColor(Color.parseColor("#181C1A"))
                         }
-                        itemCard.addView(meta)
-                        itemCard.addView(body)
-                        searchResultsList.addView(itemCard)
+                        card.addView(meta)
+                        card.addView(body)
+                        searchList.addView(card)
                     }
                 }
             }
@@ -551,11 +555,11 @@ object QuranHelper {
         })
 
         readerLayout.addView(mushafPageFrame)
-        readerLayout.addView(searchResultsOverlay)
-        readerLayout.addView(floatingBottomBar)
+        readerLayout.addView(floatingTopBar)
+        readerLayout.addView(searchOverlay)
 
         fun animatePageTurn(isNext: Boolean, onMidFlip: () -> Unit) {
-            playFlipSound(soundEnabled)
+            playFlipSound()
             val slideOut = if (isNext) 110f else -110f
             mushafPageFrame.animate()
                 .translationX(slideOut)
@@ -580,16 +584,14 @@ object QuranHelper {
                 prefs.edit().putInt("QURAN_LAST_PAGE", currentPage).apply()
 
                 val ayas = pagesMap[currentPage] ?: emptyList()
-                val firstSuraName = ayas.firstOrNull()?.suraName ?: ""
-                headerSuraTv.text = "سورة $firstSuraName"
-                headerPageTv.text = "صفحة ${toArabicDigits(currentPage)}"
-                bottomPageInfoTv.text = "${toArabicDigits(currentPage)} / ٦٠٤"
+                val suraName = ayas.firstOrNull()?.suraName ?: ""
+                val juzNum = getJuzForPage(currentPage)
 
-                mushafTextView.text = buildMushafPageText(ayas)
+                bottomStatusTv.text = "الجزء ${toArabicDigits(juzNum)}   •   صفحة ${toArabicDigits(currentPage)} / ٦٠٤   •   سورة $suraName"
+
+                applyThemeColors()
+                mushafTextView.text = buildMushafPageText(ayas, isNightMode)
                 textScrollView.scrollTo(0, 0)
-
-                indexLayout.visibility = View.GONE
-                readerLayout.visibility = View.VISIBLE
                 onFullScreenChanged(true)
             }
 
@@ -600,18 +602,14 @@ object QuranHelper {
             }
         }
 
-        btnResume.setOnClickListener {
-            openPage(prefs.getInt("QURAN_LAST_PAGE", 1), false)
-        }
-
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (searchResultsOverlay.visibility == View.VISIBLE) {
-                    searchResultsOverlay.visibility = View.GONE
+                if (searchOverlay.visibility == View.VISIBLE) {
+                    btnCloseSearch.performClick()
                     return true
                 }
                 overlayVisible = !overlayVisible
-                floatingBottomBar.visibility = if (overlayVisible) View.VISIBLE else View.GONE
+                floatingTopBar.visibility = if (overlayVisible) View.VISIBLE else View.GONE
                 return true
             }
 
@@ -637,13 +635,11 @@ object QuranHelper {
             false
         }
 
-        openPageRef = openPage
-        pendingJumpPage?.let { p ->
-            pendingJumpPage = null
-            openPage(p, false)
-        }
+        val initialPage = pendingJumpPage ?: prefs.getInt("QURAN_LAST_PAGE", 1)
+        pendingJumpPage = null
+        openPage(initialPage, false)
 
-        container.addView(indexLayout)
+        openPageRef = openPage
         container.addView(readerLayout)
     }
 
