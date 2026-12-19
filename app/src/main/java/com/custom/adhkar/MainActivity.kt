@@ -3,8 +3,10 @@ package com.custom.adhkar
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -103,12 +105,24 @@ class MainActivity : AppCompatActivity() {
             100
         )
     )
+
     private var customContainer: LinearLayout? = null
     private var playingId: Int = -1
     private var playingBtn: Button? = null
     private var readTextSize = 19f
     private val readTextViews = mutableListOf<TextView>()
     private var refreshPrayerStripCallback: (() -> Unit)? = null
+
+    private val audioFinishedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            playingBtn?.apply {
+                text = "▶ تجربة"
+                background = pillBg(colorPrimary, null)
+            }
+            playingId = -1
+            playingBtn = null
+        }
+    }
 
     private val pickAudioLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -143,12 +157,18 @@ class MainActivity : AppCompatActivity() {
             hideSystemStatusBar()
         }
     }
-
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
         hideSystemStatusBar()
+
+        val filter = IntentFilter("com.custom.adhkar.AUDIO_FINISHED")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(audioFinishedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(audioFinishedReceiver, filter)
+        }
 
         val prefs = getSharedPreferences("AdhkarPrefs", MODE_PRIVATE)
         readTextSize = prefs.getFloat("READ_TEXT_SIZE", 19f)
@@ -269,36 +289,12 @@ class MainActivity : AppCompatActivity() {
         val screenHeight = resources.displayMetrics.heightPixels
 
         val selectedAyas = listOf(
-            Pair(2, 152),
-            Pair(13, 28),
-            Pair(94, 5),
-            Pair(39, 53),
-            Pair(2, 286),
-            Pair(65, 3),
-            Pair(40, 60),
-            Pair(3, 139),
-            Pair(29, 69),
-            Pair(16, 97),
-            Pair(33, 56),
-            Pair(2, 186),
-            Pair(14, 7),
-            Pair(25, 74),
-            Pair(21, 87),
-            Pair(12, 86),
-            Pair(20, 46),
-            Pair(8, 33),
-            Pair(55, 60),
-            Pair(3, 173),
-            Pair(48, 4),
-            Pair(11, 88),
-            Pair(28, 24),
-            Pair(7, 156),
-            Pair(18, 10),
-            Pair(66, 8),
-            Pair(42, 30),
-            Pair(50, 16),
-            Pair(31, 17),
-            Pair(93, 5)
+            Pair(2, 152), Pair(13, 28), Pair(94, 5), Pair(39, 53), Pair(2, 286),
+            Pair(65, 3), Pair(40, 60), Pair(3, 139), Pair(29, 69), Pair(16, 97),
+            Pair(33, 56), Pair(2, 186), Pair(14, 7), Pair(25, 74), Pair(21, 87),
+            Pair(12, 86), Pair(20, 46), Pair(8, 33), Pair(55, 60), Pair(3, 173),
+            Pair(48, 4), Pair(11, 88), Pair(28, 24), Pair(7, 156), Pair(18, 10),
+            Pair(66, 8), Pair(42, 30), Pair(50, 16), Pair(31, 17), Pair(93, 5)
         )
 
         val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
@@ -454,7 +450,6 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-
         fun renderPrayerStrip() {
             val data = PrayerTimesHelper.getTodayPrayers(prefs)
             prayerCityTv.text = "🕌 ${data.cityName} ▾"
@@ -523,6 +518,7 @@ class MainActivity : AppCompatActivity() {
         prayerCard.addView(prayerTopRow)
         prayerCard.addView(prayerTimesRow)
         dashboardGrid.addView(prayerCard)
+
         data class MenuBox(val icon: String, val name: String, val pageIdx: Int)
         val menuItems = listOf(
             MenuBox("🔊", "الأذكار الصوتية", 0),
@@ -584,7 +580,6 @@ class MainActivity : AppCompatActivity() {
             }
             dashboardGrid.addView(rowLayout)
         }
-
         val tasbeehPhrases = listOf(
             "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
             "أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ",
@@ -704,6 +699,7 @@ class MainActivity : AppCompatActivity() {
 
         dashboardGrid.addView(tasbeehCard)
         root.addView(dashboardGrid)
+
         val btnMyAdhkar = Button(this).apply {
             text = "+ أذكاري الخاصة (إضافة ذكر صوتي)"
             textSize = 17f
@@ -735,7 +731,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         askPermissions()
     }
-
     private fun buildReadableTab(container: LinearLayout, prefs: android.content.SharedPreferences) {
         val fontBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -927,7 +922,6 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(btnShare)
     }
-
     private fun showMyAdhkarDialog() {
         val dlg = android.app.Dialog(this)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -1251,5 +1245,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(audioFinishedReceiver)
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 }
