@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -17,13 +18,38 @@ import java.io.File
 
 class AudioPlayerService : Service() {
     private var mediaPlayer: MediaPlayer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private val channelId = "adhkar_exact_channel"
+
+    private fun notifyPreviewFinished() {
+        val intent = Intent("com.custom.adhkar.AUDIO_FINISHED").apply {
+            setPackage(packageName)
+        }
+        sendBroadcast(intent)
+    }
+
+    private fun releasePlayer() {
+        try {
+            loudnessEnhancer?.release()
+        } catch (_: Exception) {
+        }
+        loudnessEnhancer = null
+
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {
+        }
+        mediaPlayer = null
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "STOP_AUDIO") {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
+            releasePlayer()
+            notifyPreviewFinished()
             stopForeground(true)
             stopSelf()
             return START_NOT_STICKY
@@ -109,8 +135,7 @@ class AudioPlayerService : Service() {
     }
 
     private fun playAudio(index: Int, isPreview: Boolean, dhikrName: String) {
-        mediaPlayer?.release()
-        mediaPlayer = null
+        releasePlayer()
 
         val uri: Uri? = if (index >= 100) {
             val prefs = getSharedPreferences("AdhkarPrefs", Context.MODE_PRIVATE)
@@ -137,24 +162,41 @@ class AudioPlayerService : Service() {
         }
 
         if (uri == null) {
-            if (!isPreview) finishAndLeaveTimedNotification(dhikrName) else stopSelf()
+            if (isPreview) {
+                notifyPreviewFinished()
+                stopSelf()
+            } else {
+                finishAndLeaveTimedNotification(dhikrName)
+            }
             return
         }
 
         try {
             val attributes = AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .setUsage(if (isPreview) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_NOTIFICATION)
+                // استخدام USAGE_ALARM للإشعارات يضمن صوتاً قوياً وواضحاً مع احترام وضع الصامت عبر shouldSilenceAudio
+                .setUsage(if (isPreview) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ALARM)
                 .build()
 
             mediaPlayer = MediaPlayer().apply {
                 setAudioAttributes(attributes)
                 setDataSource(applicationContext, uri)
+                setVolume(1.0f, 1.0f)
                 prepare()
+
+                // مضخم صوتي لرفع وضوح وقوة الصوت (+600 mB = +6dB) دون تشويش
+                try {
+                    loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
+                        setTargetGain(600)
+                        enabled = true
+                    }
+                } catch (_: Exception) {
+                }
+
                 setOnCompletionListener {
-                    release()
-                    mediaPlayer = null
+                    releasePlayer()
                     if (isPreview) {
+                        notifyPreviewFinished()
                         stopSelf()
                     } else {
                         finishAndLeaveTimedNotification(dhikrName)
@@ -163,7 +205,13 @@ class AudioPlayerService : Service() {
                 start()
             }
         } catch (e: Exception) {
-            if (!isPreview) finishAndLeaveTimedNotification(dhikrName) else stopSelf()
+            releasePlayer()
+            if (isPreview) {
+                notifyPreviewFinished()
+                stopSelf()
+            } else {
+                finishAndLeaveTimedNotification(dhikrName)
+            }
         }
     }
 
@@ -181,8 +229,7 @@ class AudioPlayerService : Service() {
     }
 
     override fun onDestroy() {
-        mediaPlayer?.release()
-        mediaPlayer = null
+        releasePlayer()
         super.onDestroy()
     }
 
